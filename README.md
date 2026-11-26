@@ -1,6 +1,6 @@
-# From Gutter to Glory — v1.10
+# From Gutter to Glory — v1.12
 
-**Turf War: the Back Alley rebuilt around Vera's nightly squeeze, telegraphed operations, an animated turn-based Showdown driven by your bowlers' stats, and a city map on its own 🌃 Turf tab.** Full change list, newest first, in `RELEASE_NOTES.md`.
+**Stars & Mastery, explained: every department card now shows what earns its stars, what each star gives, what mastery levels add and what each equipment piece does; all 35 pieces have their own effect.** v1.11 added mastery levels, landmarks and the longer growth curve. Full change list, newest first, in `RELEASE_NOTES.md`.
 
 ## Files
 - `index.html`, `style.css`, `theme.css`, `app.js`, `engine.js`: GitHub Pages game and interface. `theme.css` is the v1.06 visual layer loaded after `style.css`.
@@ -14,7 +14,7 @@
 ## Deployment
 1. Export your current saved game from Settings first.
 2. Upload the **contents** of this ZIP to the existing `bowling` repository root, including `theme.css`, `assets/art/` and `assets/fonts/`.
-3. Verify v1.10 appears on the opening screen. Hard-refresh or retry a private window if the deployed build is cached.
+3. Verify v1.12 appears on the opening screen. Hard-refresh or retry a private window if the deployed build is cached.
 4. Check live sign-in, saves and iPhone behavior separately. Local tests cannot validate Firebase permissions or real devices.
 
 ## Test quickly

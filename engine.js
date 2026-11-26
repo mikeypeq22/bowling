@@ -1,4 +1,4 @@
-/* From Gutter to Glory v1.10 — deterministic simulation; no UI dependencies. */
+/* From Gutter to Glory v1.12 — deterministic simulation; no UI dependencies. */
 (function(root,factory){const core=factory();if(typeof module==='object'&&module.exports)module.exports=core;root.BowlingCore=core;})(typeof globalThis!=='undefined'?globalThis:this,function(){
 'use strict';
 const OPEN=14,CLOSE=22;
@@ -31,15 +31,15 @@ function calendar(day){const i=(((day-1)%7)+7)%7;return {week:Math.floor((day-1)
 const MAX_LANES=24;
 const CAPACITY_STAGES=[6,10,14,18,22,24];
 const NEW_ATTRACTIONS=[
- {id:'billiards',title:'Billiards Room',icon:'🎱',cost:1150,days:3,minExpansion:1,slots:2,fee:14,desc:'Pool tables draw new guests and give league bowlers a reason to linger.'},
- {id:'partyroom',title:'Party Room',icon:'🎂',cost:1450,days:3,minExpansion:1,slots:2,fee:19,desc:'A private space for birthdays, celebrations and families.'},
- {id:'karaoke',title:'Karaoke Lounge',icon:'🎤',cost:1900,days:4,minExpansion:2,slots:2,fee:16,desc:'Singing nights and a reason to stay after the last strike.'},
- {id:'minigolf',title:'Indoor Mini Golf',icon:'⛳',cost:2800,days:4,minExpansion:3,slots:2,fee:22,desc:'A compact indoor course for families and groups.'},
- {id:'lasertag',title:'Laser Tag',icon:'🔫',cost:3800,days:5,minExpansion:4,slots:2,fee:28,desc:'Team battles for families, schools and big parties.'},
- {id:'banquet',title:'Banquet Hall',icon:'🎉',cost:4700,days:5,minExpansion:5,slots:3,fee:35,desc:'Large booked events with higher-value guests.'},
- {id:'bocce',title:'Bocce Court',icon:'🥎',cost:2100,days:3,minExpansion:2,slots:2,fee:17,desc:'A relaxed indoor court for families, teams, and league nights.'},
- {id:'stage',title:'Live Event Stage',icon:'🎸',cost:3350,days:4,minExpansion:4,slots:2,fee:23,desc:'Local bands, karaoke finals, and visiting comedians perform here.'},
- {id:'restaurant',title:'Full-Service Restaurant',icon:'🍽️',cost:5500,days:6,minExpansion:5,slots:3,fee:42,desc:'A dining destination that attracts higher-value guests.'}
+ {id:'billiards',title:'Billiards Room',icon:'🎱',cost:1750,days:3,minExpansion:1,slots:2,fee:14,desc:'Pool tables draw new guests and give league bowlers a reason to linger.'},
+ {id:'partyroom',title:'Party Room',icon:'🎂',cost:2200,days:3,minExpansion:1,slots:2,fee:19,desc:'A private space for birthdays, celebrations and families.'},
+ {id:'karaoke',title:'Karaoke Lounge',icon:'🎤',cost:2850,days:4,minExpansion:2,slots:2,fee:16,desc:'Singing nights and a reason to stay after the last strike.'},
+ {id:'minigolf',title:'Indoor Mini Golf',icon:'⛳',cost:4200,days:4,minExpansion:3,slots:2,fee:22,desc:'A compact indoor course for families and groups.'},
+ {id:'lasertag',title:'Laser Tag',icon:'🔫',cost:5700,days:5,minExpansion:4,slots:2,fee:28,desc:'Team battles for families, schools and big parties.'},
+ {id:'banquet',title:'Banquet Hall',icon:'🎉',cost:7000,days:5,minExpansion:5,slots:3,fee:35,desc:'Large booked events with higher-value guests.'},
+ {id:'bocce',title:'Bocce Court',icon:'🥎',cost:3150,days:3,minExpansion:2,slots:2,fee:17,desc:'A relaxed indoor court for families, teams, and league nights.'},
+ {id:'stage',title:'Live Event Stage',icon:'🎸',cost:5000,days:4,minExpansion:4,slots:2,fee:23,desc:'Local bands, karaoke finals, and visiting comedians perform here.'},
+ {id:'restaurant',title:'Full-Service Restaurant',icon:'🍽️',cost:8250,days:6,minExpansion:5,slots:3,fee:42,desc:'A dining destination that attracts higher-value guests.'}
 ];
 const EVENT_CATALOG=[
  {id:'viral',emoji:'📣',kind:'good',title:'A little town goes wild',text:'A customer showed everyone their strike dance. The video is trending locally.',effect:'Traffic rises for the next two days.'},
@@ -110,7 +110,10 @@ const VIP_GROUPS=[
 const PARTY_REQUEST_NAMES=['Office Team-Building Night','Big Birthday Bowling Bash','Neighborhood Reunion','Company Appreciation Night','School Staff Party','Retirement Strike Party'];
 function expansionStage(s){return Math.max(0,Math.min(5,Number.isInteger(s.expansionStage)?s.expansionStage:(s.landOwned?1:0)));}
 function roomRows(s){return 2+expansionStage(s);}
-function nextExpansionCost(s){return 3600+expansionStage(s)*1950;}
+// v1.11 pacing: wings cost more each time and need a track record of bowled groups.
+const WING_COSTS=[4000,7500,12500,20000,30000],WING_GROUPS=[400,900,1500,2200,3000];
+function nextExpansionCost(s){return WING_COSTS[Math.min(4,expansionStage(s))];}
+function wingRequirement(s){const st=expansionStage(s);if(st>=5)return null;const need=WING_GROUPS[st],have=Math.floor(s.totalServed||0);return {groups:need,have,ready:have>=need};}
 function activeOutage(s,id){return !!s.outages?.[String(id)];}
 function incidentCooldownRemaining(s){return Math.max(0,5-(s.day-(s.lastRandomEventDay||-100)));}
 
@@ -147,6 +150,7 @@ function buyLand(s){
  if(stage>=5)return {ok:false,reason:'The 24-lane property is fully expanded'};
  if(s.construction.some(j=>j.kind==='land'))return {ok:false,reason:'A wing is already under construction'};
  if(lanes(s)+pendingLanes(s)<cap)return {ok:false,reason:`Build all ${cap} available lanes before expanding the next wing`};
+ {const req=wingRequirement(s);if(req&&!req.ready)return {ok:false,reason:`The bank wants a track record: ${req.groups.toLocaleString()} groups bowled before Wing ${stage+1} (${req.have.toLocaleString()} so far)`};}
  const cost=nextExpansionCost(s);if(!spend(s,cost))return {ok:false,reason:`The next property wing costs $${cost.toLocaleString()}`};
  const nextCap=CAPACITY_STAGES[stage+1];recordCharge(s,'capex',cost);
  s.construction.push({kind:'land',id:'land',title:`Property Wing ${stage+1} (${nextCap} total lane spaces + shop row)`,remaining:4+stage,total:4+stage,startDay:s.day});
@@ -169,7 +173,7 @@ const UPGRADES=[
  {id:'bar',title:'Bowling Bar',cost:410,days:3,requires:[],desc:'A drinks counter adds a second refreshment business.',icon:'🍹'},
  {id:'arcade',title:'Mini Arcade',cost:680,days:3,requires:[],desc:'Earn extra money from guests and groups waiting for lanes.',icon:'🕹️'},
  {id:'staff',title:'Hire Lane Technician',cost:510,days:1,requires:['roof'],desc:'Automatically services worn lanes and buys spare parts as needed. Costs $16/day plus repair supplies.',icon:'🔧'},
- {id:'proshop',title:'Pro Shop',cost:1250,days:3,requires:[],desc:'Fit bowling balls and earn equipment income from guests.',icon:'🛍️'},
+ {id:'proshop',title:'Pro Shop',cost:750,days:3,requires:[],desc:'Fit bowling balls and earn equipment income from guests.',icon:'🛍️'},
  {id:'coaching',title:'Coaching Corner',cost:1400,days:3,requires:['proshop'],desc:'Train your bowlers more efficiently.',icon:'📋'},
  {id:'lights',title:'Cosmic Bowling',cost:1350,days:3,requires:['arcade'],desc:'Brighten late afternoons with glowing lanes and extra interest.',icon:'✨'},
  {id:'automation',title:'Stockroom Shelves',cost:360,days:1,requires:[],desc:'A tidy place for incoming deliveries. Hire a Stock Clerk in Staff to order automatically.',icon:'📦'},
@@ -212,7 +216,7 @@ function isBuilt(s,id){return !!s.built[id];}
 function lanes(s){return s.lanes.length;}
 function pendingLanes(s){return s.construction.filter(j=>j.kind==='lane').length;}
 function nextLaneCost(s){return 160+85*(lanes(s)+pendingLanes(s));}
-function waitCapacity(s){return 1+s.benches*2;}
+function waitCapacity(s){return 1+s.benches*2+(piece(s,'comfort',3)?2:0);}
 function activeCampaign(s){return s.campaign&&s.day>=s.campaign.startDay&&s.day<=s.campaign.endDay?s.campaign:null;}
 const LEVELS=[null,
  {name:'Startup Lanes',desc:'Find your first customers and make the place your own.'},
@@ -251,7 +255,7 @@ function departmentRatings(s){
  const result={lanes:{stars:laneStars,usage:laneHours,upgrades:kits,tip:'Add lanes, install lane equipment and keep bowlers coming back.'}};
  for(const id of ['snack','bar','arcade','proshop']){
   const visits=Math.max(0,s.roomVisits?.[id]||0),built=!!s.built[id],expanded=(s.roomTiers?.[id]||1)>=2;
-  const stars=!built?0:1+(visits>=6?1:0)+(visits>=24?1:0)+(expanded?1:0)+(expanded&&visits>=60?1:0)+(s.roomDetails?.[id]?1:0);
+  const stars=!built?0:1+(visits>=10?1:0)+(visits>=40?1:0)+(expanded?1:0)+(expanded&&visits>=120?1:0)+(s.roomDetails?.[id]?1:0);
   const starsCapped=Math.min(5,stars);
   result[id]={stars:starsCapped,usage:visits,upgrades:(expanded?1:0)+(s.roomDetails?.[id]?1:0),tip:!built?'Build the room to start earning stars.':'Serve more guests and expand the room to grow its rating.'};
  }
@@ -264,13 +268,13 @@ function departmentRatings(s){
 // v1.03 Department mastery: star levels are calculated from real service, upgrades and capacity.
 // Rewards change real business outcomes; once-earned star notices are not repeated after save migration.
 const DEPARTMENT_REWARDS={
- lanes:['Open lane bookings','Guest referral bonus','Sealed-lane upkeep reduction','Competitive coaching insight','Championship-ready lanes'],
- snack:['Basic menu','Kitchen efficiency: +$1 per sale','Meal-combo recognition: +$1 per sale','Priority catering reputation','Signature kitchen: +$1 per sale'],
- bar:['Open drinks service','Popular bar: +$1 per drink','Experienced bar: +$1 per drink','Nightlife recognition','Signature drinks: +$1 per drink'],
- arcade:['Entertain guests','Fan favorite: +$1 per play','Prize-corner bonus: +$1 per play','Featured entertainment room','Flagship games: +$1 per play'],
- proshop:['Basic gear counter','Equipment upsell: +$2 per sale','Specialty fitting reputation','Pro shop loyalty bonus','Elite outfitter: +$2 per sale'],
- comfort:['Guest comfort begins','Guests wait more patiently','Extra waiting patience','A welcoming destination','Five-star hospitality'],
- style:['A distinct atmosphere','Higher walk-in interest','Higher walk-in interest','Recognizable neighborhood identity','Destination decor']
+ lanes:['Lanes open for bookings','+2% guest traffic','Lanes wear 12% slower','+$1 on every lane fare','+3% guest traffic'],
+ snack:['Snack menu opens','+$1 on every snack','+$1 on every snack','Guests order snacks 10% more often','+$1 on every snack'],
+ bar:['Drinks service opens','+$1 on every drink','+$1 on every drink','Guests order drinks 10% more often','+$1 on every drink'],
+ arcade:['Arcade opens','+$1 on every play','+$1 on every play','Guests play 10% more often','+$1 on every play'],
+ proshop:['Pro shop opens','+$2 on every sale','+$1 on every sale','Customers buy 10% more often','+$2 on every sale'],
+ comfort:['Guests a little happier','Guests a little happier','Waiting guests stay 1 turn longer','Guests noticeably happier','Waiting guests stay 1 more turn'],
+ style:['+1% guest traffic','+1% more guest traffic','+2% more guest traffic','+2% more guest traffic','+2% more guest traffic']
 };
 // v1.04: every department star presents a genuinely purchasable improvement.
 const DEPARTMENT_EQUIPMENT={
@@ -282,20 +286,79 @@ const DEPARTMENT_EQUIPMENT={
  comfort:['Floor mats','Waiting bench cushions','Water station','Accessible guest amenities','Premium guest lounge'],
  style:['Welcome mural','Custom wall lights','Branded lane flags','Themed feature wall','Signature entrance sign']
 };
-function equipmentFor(s,id){return DEPARTMENT_EQUIPMENT[id]?.map((name,i)=>({id,star:i+1,name,cost:[55,110,210,390,680][i],owned:!!s.departmentEquipment?.[id]?.[i+1],unlocked:departmentRewardLevel(s,id)>=i+1}))||[];}
-function buyDepartmentEquipment(s,id,star){const item=equipmentFor(s,id).find(x=>x.star===Number(star));if(!item)return {ok:false,reason:'Unknown department improvement'};
- if(!item.unlocked)return {ok:false,reason:`Earn ${star} department stars first`};if(item.owned)return {ok:false,reason:'Already installed'};
- if(!spend(s,item.cost))return {ok:false,reason:'Not enough money for this improvement'};
- s.departmentEquipment??={};s.departmentEquipment[id]??={};s.departmentEquipment[id][star]=true;recordCharge(s,'capex',item.cost);
- note(s,`⭐ Installed ${item.name} in ${id}. This now helps your department operate and adds to its display.`,'build');return {ok:true};}
-function equipmentPerks(s,id){return Object.values(s.departmentEquipment?.[id]||{}).filter(Boolean).length;}
+// v1.12: every equipment piece (installed at mastery levels 5/10/15/20/25) has its own effect.
+const PIECE_EFFECTS={
+ lanes:['+$1 on every lane fare','Lanes wear 15% slower','Every lane gets a nightly touch-up (+3 condition)','League nights pay 15% more','+3% guest traffic'],
+ snack:['Walk-in guests are twice as likely to head for snacks','Guests order snacks 15% more often','Faster service: snack staff work like one skill level higher','Party and booking income +15%','Guests accept snack prices 15% higher before buying less'],
+ bar:['+$1 on every drink','Every drink order delivers 2 extra drinks','Guests accept drink prices 15% higher before buying less','Waiting guests order drinks 20% more often','Walk-in guests are twice as likely to head for the bar'],
+ arcade:['Guests play 10% more often','+$1 on every play','1 in 4 plays turns into a second paid play','Walk-in guests are twice as likely to head for the arcade','Room for one more machine'],
+ proshop:['+$2 on every sale','Customers buy 15% more often','Ball fittings for your bowlers cost 25% less','Walk-in guests are twice as likely to head for the shop','+3 to your team\'s score in tournaments and leagues'],
+ comfort:['Guests a little happier','Waiting guests stay 1 turn longer','The waiting area holds 2 more groups','+3% guest traffic (more families)','Guests much happier and stay 1 more turn'],
+ style:['Walk-in guests stop by more often','+5% guests in the evening (6 pm on)','Your regulars visit more often','Good days earn 25% more reputation','+5% guest traffic']
+};
+const MASTERY_LEVEL_TEXT={lanes:'+1% on every lane fare',snack:'+1.5% on every snack sale',bar:'+1.5% on every drink',arcade:'+1.5% on every play',proshop:'+1.5% on every sale',comfort:'1.5% of guests about to walk out decide to wait a little longer',style:'+0.2% guest traffic'};
+function piece(s,id,n){return masteryLevel(s,id)>=n*5;}
+const RATING_CACHE=new WeakMap();
+function starsOf(s,id){const key=s.day*100+s.hour;let c=RATING_CACHE.get(s);if(!c||c.key!==key){c={key,r:departmentRatings(s)};RATING_CACHE.set(s,c);}return c.r[id]?.stars||0;}
+function star(s,id,n){return starsOf(s,id)>=n;}
+// Guest traffic as a percentage boost from lanes, comfort and style stars, levels and pieces.
+function trafficBoost(s){const st=n=>star(s,'style',n);return 1+(star(s,'lanes',2)?.02:0)+(star(s,'lanes',5)?.03:0)+(piece(s,'lanes',5)?.03:0)+(piece(s,'comfort',4)?.03:0)
+ +(st(1)?.01:0)+(st(2)?.01:0)+(st(3)?.02:0)+(st(4)?.02:0)+(st(5)?.02:0)+masteryLevel(s,'style')*.002+(piece(s,'style',5)?.05:0);}
+function comfortHappiness(s){return (star(s,'comfort',1)?1:0)+(star(s,'comfort',2)?1:0)+(star(s,'comfort',4)?2:0)+(piece(s,'comfort',1)?1:0)+(piece(s,'comfort',5)?3:0);}
+function orderBoost(s,id,reason){if(id==='snack')return (star(s,'snack',4)?1.1:1)*(piece(s,'snack',2)?1.15:1);if(id==='bar')return (star(s,'bar',4)?1.1:1)*(reason==='wait'&&piece(s,'bar',4)?1.2:1);
+ if(id==='arcade')return (star(s,'arcade',4)?1.1:1)*(piece(s,'arcade',1)?1.1:1);if(id==='proshop')return (star(s,'proshop',4)?1.1:1)*(piece(s,'proshop',2)?1.15:1);return 1;}
+function priceTolerance(s,id){return (id==='snack'&&piece(s,'snack',5))||(id==='bar'&&piece(s,'bar',3))?1.15:1;}
+function laneFareBonus(s){return (star(s,'lanes',4)?1:0)+(piece(s,'lanes',1)?1:0);}
+function arcadeCap(s){return (s.roomTiers?.arcade===2?5:3)+(piece(s,'arcade',5)?1:0);}
+function fittingCost(s){return piece(s,'proshop',3)?128:170;}
+function competitionBonus(s){return piece(s,'proshop',5)?3:0;}
+// What earns each department's stars, for the UI. 'any' = each item is one star (max 5); 'count' = items add up.
+function starGuide(s,id){const r=departmentRatings(s)[id],unit={snack:'snack sales',bar:'drinks sold',arcade:'arcade plays',proshop:'pro shop sales'}[id];
+ if(unit){const v=Math.max(0,s.roomVisits?.[id]||0),built=!!s.built[id],ex=(s.roomTiers?.[id]||1)>=2,det=ROOM_DETAILS.find(x=>x.id===id);
+  return {mode:'any',stars:r.stars,items:[{label:'Build it',done:built},{label:`${10} ${unit}`,done:v>=10,have:Math.min(v,10),need:10},{label:`${40} ${unit}`,done:v>=40,have:Math.min(v,40),need:40},{label:'Expand the room to level 2',done:ex},{label:`${120} ${unit} after expanding`,done:ex&&v>=120,have:Math.min(v,120),need:120},{label:`Add the room detail${det?': '+det.name:''}`,done:!!s.roomDetails?.[id]}]};}
+ if(id==='lanes'){const n=lanes(s),kits=s.lanes.reduce((v,l)=>v+LANE_KITS.filter(k=>laneKit(l,k.id)).length,0);
+  return {mode:'any',stars:r.stars,items:[{label:'Open your first lane',done:n>=1},{label:'2 lanes',done:n>=2,have:Math.min(n,2),need:2},{label:'4 lanes',done:n>=4,have:Math.min(n,4),need:4},{label:'3 lane kits installed, or 90 paid lane-hours',done:kits>=3||r.usage>=90,have:Math.min(kits,3),need:3},{label:'6 lanes with 6 lane kits',done:n>=6&&kits>=6,have:Math.min(kits,6),need:6}]};}
+ if(id==='comfort'){const items=[{label:`Waiting benches (${s.benches||0})`,done:(s.benches||0)>0,count:s.benches||0},...['restrooms','lockers','ballracks','tv'].map(f=>({label:(FIXTURES.find(x=>x.id===f)||{}).name||f,done:!!s.fixtures[f],count:s.fixtures[f]?1:0}))];
+  const total=items.reduce((n,i)=>n+i.count,0),next=r.stars>=5?null:Math.ceil((r.stars+1)/.85);return {mode:'count',stars:r.stars,total,next,note:'Each bench and comfort fixture counts.',items};}
+ const decorItems=[...['wallart','neon','tv'].map(f=>({label:(FIXTURES.find(x=>x.id===f)||{}).name||f,done:!!s.fixtures[f]})),{label:'Repainted walls',done:s.wallPaint!=='original'},{label:'A starter look other than Bare-Bones',done:!!(s.starterStyle&&s.starterStyle!=='original')},{label:'Attractions built (up to 2 count)',done:NEW_ATTRACTIONS.some(a=>s.built[a.id])},{label:'Cosmic Bowling lights',done:!!s.built.lights}];
+ return {mode:'count',stars:r.stars,total:r.stars,next:r.stars>=5?null:r.stars+1,note:'Each decoration counts as a star (attractions count up to 2).',items:decorItems};}
+// v1.11 Department mastery: 25 levels per department. Stars (earned by guests, expansions and fixtures)
+// raise the level cap by 5 each; cash buys each level at a price that rises 15% per level; every fifth
+// level installs one of the department's named pieces. Gains are a percentage of that department's sales,
+// so mastery stays worth buying as the alley grows and gives late cash somewhere to go.
+const MASTERY_MAX=25,MASTERY_GROWTH=1.16;
+const MASTERY_BASE={lanes:100,snack:55,bar:60,arcade:60,proshop:65,comfort:75,style:75};
+const MASTERY_EFFECT={lanes:'+1% on every lane fare',snack:'+1.5% on every snack sale',bar:'+1.5% on every drink',arcade:'+1.5% on every play',proshop:'+1.5% on every sale',comfort:'1.5% of guests about to walk out wait a little longer',style:'+0.2% guest traffic'};
+function masteryLevel(s,id){return clamp(Math.floor(Number(s.mastery?.[id])||0),0,MASTERY_MAX);}
+function masteryCap(s,id){return Math.min(MASTERY_MAX,departmentRewardLevel(s,id)*5);}
+function masteryCost(id,level){return Math.max(5,Math.round(MASTERY_BASE[id]*Math.pow(MASTERY_GROWTH,level)/5)*5);}
+function masteryMilestones(s,id){return (DEPARTMENT_EQUIPMENT[id]||[]).map((name,i)=>({level:(i+1)*5,name,effect:PIECE_EFFECTS[id][i],owned:masteryLevel(s,id)>=(i+1)*5}));}
+function masteryMult(s,id){const L=masteryLevel(s,id);return id==='lanes'?1+.01*L:id==='comfort'||id==='style'?1:1+.015*L;}
+function landmarkMult(s,id){const L=s.landmarks||{};return (L.arena?1.15:1)*(id==='lanes'&&L.broadcast?1.08:1);}
+function saleMult(s,id){return masteryMult(s,id)*landmarkMult(s,id);}
+function masteryInfo(s,id){const L=masteryLevel(s,id),cap=masteryCap(s,id),cost=L<MASTERY_MAX?masteryCost(id,L):null;
+ const next=L<MASTERY_MAX?L+1:null,gainPct=id==='lanes'?1:id==='comfort'||id==='style'?null:1.5;
+ const reports=(s.dayReports||[]).slice(0,7),key={lanes:['laneIncome','shoeIncome'],snack:['snackIncome'],bar:['barIncome'],arcade:['arcadeIncome'],proshop:['proshopIncome']}[id];
+ const daily=key&&reports.length?reports.reduce((n,r)=>n+key.reduce((m,k)=>m+(r[k]||0),0),0)/reports.length:0;
+ const gainPerDay=gainPct&&daily?daily/saleMult(s,id)*landmarkMult(s,id)*gainPct/100:0;
+ return {id,level:L,cap,max:MASTERY_MAX,cost,next,effect:MASTERY_EFFECT[id],gainPerDay:Math.round(gainPerDay),payback:gainPerDay>0&&cost?Math.ceil(cost/gainPerDay):null,mult:masteryMult(s,id),milestones:masteryMilestones(s,id),capped:L>=cap&&L<MASTERY_MAX,nextStarCap:Math.min(MASTERY_MAX,cap+5)};}
+function buyMastery(s,id,count=1){if(!MASTERY_BASE[id])return {ok:false,reason:'Unknown department'};
+ let bought=0,spent=0;count=clamp(Math.floor(Number(count)||1),1,MASTERY_MAX);
+ for(let i=0;i<count;i++){const L=masteryLevel(s,id);if(L>=MASTERY_MAX){if(!bought)return {ok:false,reason:'Fully mastered'};break;}
+  if(L>=masteryCap(s,id)){if(!bought)return {ok:false,reason:`Earn another department star to go past level ${L}`};break;}
+  const cost=masteryCost(id,L);if(s.cash<cost){if(!bought)return {ok:false,reason:`Level ${L+1} costs $${cost.toLocaleString()}`};break;}
+  spend(s,cost);spent+=cost;s.mastery??={};s.mastery[id]=L+1;bought++;
+  if((L+1)%5===0){const pieceName=DEPARTMENT_EQUIPMENT[id][(L+1)/5-1];s.rep=money(s.rep+1);note(s,`🔧 ${DEPARTMENTS.find(d=>d.id===id).name} level ${L+1}: ${pieceName} installed. ${PIECE_EFFECTS[id][(L+1)/5-1]}.`,'build');log(s,`${DEPARTMENTS.find(d=>d.id===id).name} reached mastery level ${L+1} (${pieceName}).`);}}
+ recordCharge(s,'capex',spent);return {ok:true,bought,spent,level:masteryLevel(s,id)};}
+// Older saves bought up to five named pieces; each owned piece becomes five mastery levels.
+function ensureMastery(s){if(!s||typeof s!=='object')return s;if(!s.mastery||typeof s.mastery!=='object'||Array.isArray(s.mastery)){s.mastery={};for(const d of DEPARTMENTS){const owned=Object.keys(s.departmentEquipment?.[d.id]||{}).filter(k=>s.departmentEquipment[d.id][k]).map(Number);s.mastery[d.id]=owned.length?Math.min(MASTERY_MAX,Math.max(...owned)*5):0;}}
+ for(const snap of Object.values(s.portfolio?.snapshots||{}))if(snap&&snap!==s&&!snap.mastery)ensureMastery(snap);return s;}
 function departmentRewardLevel(s,id){return departmentRatings(s)[id]?.stars||0;}
-function departmentBenefit(s,id){const r=departmentRewardLevel(s,id),equipment=equipmentPerks(s,id);
- if(id==='snack'||id==='bar'||id==='arcade')return (r>=2?1:0)+(r>=3?1:0)+(r>=5?1:0)+equipment;
- if(id==='proshop')return (r>=2?2:0)+(r>=5?2:0)+equipment*2;
- if(id==='lanes')return (r>=3?.12:0)+equipment*.015;
- if(id==='comfort')return (r>=3?1:0)+Math.floor(equipment/2);
- if(id==='style')return (r>=3?.07:r>=2?.035:0)+equipment*.005;
+function departmentBenefit(s,id){
+ if(id==='snack'||id==='bar'||id==='arcade')return (star(s,id,2)?1:0)+(star(s,id,3)?1:0)+(star(s,id,5)?1:0)+(id==='bar'&&piece(s,'bar',1)?1:0)+(id==='arcade'&&piece(s,'arcade',2)?1:0);
+ if(id==='proshop')return (star(s,id,2)?2:0)+(star(s,id,3)?1:0)+(star(s,id,5)?2:0)+(piece(s,'proshop',1)?2:0);
+ if(id==='lanes')return 1-(star(s,'lanes',3)?.88:1)*(piece(s,'lanes',2)?.85:1);
+ if(id==='comfort')return (star(s,'comfort',3)?1:0)+(star(s,'comfort',5)?1:0)+(piece(s,'comfort',2)?1:0)+(piece(s,'comfort',5)?1:0);
  return 0;
 }
 function syncDepartmentRewards(s,silent=false){s.departmentAchievements??={};let newly=[];for(const d of DEPARTMENTS){const current=departmentRewardLevel(s,d.id),had=s.departmentAchievements[d.id]||0;
@@ -372,7 +435,7 @@ function moveRoom(s,id,x,y){return {ok:false,reason:'Every room has its own fixe
  if(!ROOM_IDS.includes(id)||(!s.built[id]&&!isBuilding(s,id)))return {ok:false,reason:'Build this room first'};
  if(!canPlaceRoom(s,id,x,y))return {ok:false,reason:'This placement overlaps another room or extends beyond the grid'};
  s.roomPlacements[id]={x,y};log(s,`Moved ${getUpgrade(id).title} in the alley layout.`);return {ok:true};}
-function expansionCost(id){return ({snack:290,bar:365,proshop:460,arcade:305})[id]||0;}
+function expansionCost(id){return ({snack:290,bar:365,proshop:600,arcade:305})[id]||0;}
 function expandRoom(s,id){if(!ROOM_IDS.includes(id)||!isBuilt(s,id))return {ok:false,reason:'Build this room first'};
  if(s.roomTiers[id]===2)return {ok:false,reason:'Already expanded'};
  if(s.construction.some(j=>j.kind==='roomExpand'&&j.id===id))return {ok:false,reason:'Expansion already underway'};
@@ -489,7 +552,7 @@ function chooseCampaign(s,id){
 function campaignMission(s){
  const c=s.campaignStory;
  if(c.path==='backalley')return `Take the city (${DISTRICTS.filter(d=>districtStatus(s,d.id).owner==='player').length}/6 districts) — or win the Midnight Accord: door crew Lv ${c.nightOps.entrance}/2 · cameras Lv ${c.nightOps.cameras}/2 · crew Lv ${c.nightOps.crew}/1 · defended ${c.nightOps.defended}/2 · casino visits ${s.roomVisits.arcade||0}/35 · Vera pressure ${s.rival.pressure}/40 maximum`;
- if(c.path==='legacy')return `Heritage Charter: ${s.tournamentWins.national||0} national victories · ${s.rival.community}/4 neighborhood allies · ${alleyStars(s)}/4 alley stars`;
+ if(c.path==='legacy')return `Heritage Charter: ${s.tournamentWins.national||0} national victories · ${legacyAllies(s).total}/4 neighborhood allies · ${alleyStars(s)}/4 alley stars`;
  return 'Continue until Vera sends her first buyout offer.';
 }
 const NOIR_ACTIONS=[
@@ -519,7 +582,7 @@ function checkCampaignVictory(s){const c=s.campaignStory;if(c.victory)return fal
  if(c.path==='backalley'&&!c.turf?.accord&&accordReady(s)){
   const t=turfOf(s);t.accord=true;advanceBackAlley(s);s.rep=money(s.rep+12);shiftPressure(s,-10);const msg='🌒 The Midnight Accord: Vera sends a single white rose and a note. Her crews will stay away from your building. The streets are another matter.';c.history.unshift({day:s.day,who:'Story',text:msg});turfLedger(s,'🌹','The Midnight Accord: Vera stops hitting the building itself. She still wants the city.','win');s.eventQueue.push({id:'noir-accord',emoji:'🌒',title:'The Midnight Accord',kind:'noir',text:msg,effect:'Milestone: no more raids on your rooms and lanes. Vera still squeezes and still tries to retake districts. Take all six to finish her.'});log(s,msg);return false;
  }
- if(c.path==='legacy'&&(s.tournamentWins.national||0)>0&&s.rival.community>=4&&alleyStars(s)>=4){
+ if(c.path==='legacy'&&(s.tournamentWins.national||0)>0&&legacyAllies(s).total>=4&&alleyStars(s)>=4){
   c.victory=true;const msg='🌟 Community Charter: Your National Heritage Cup victory and neighbors safeguard the alley as a beloved landmark.';c.history.unshift({day:s.day,who:'Story',text:msg});s.eventQueue.push({id:'legacy-finale',emoji:'🌟',title:'Community Charter',kind:'good',text:msg,effect:'Campaign complete. Continue improving your bowling center.'});log(s,msg);return true;
  }
  return false;
@@ -556,7 +619,7 @@ function rivalAIMove(s){
    entry={id:'vera-repelled',kind:'noir',emoji:'🛡️',title:'Your night crew held the line',text:`Vera tried to unsettle the operation, but your security measures stopped the disruption. Staff feel safer and the town notices.`,effect:'Successful defense recorded. Influence +6; Vera pressure −8.',day:s.day};}
   advanceBackAlley(s);
  }else{
-  const publicSupport=s.rival.community>=3||s.rep>=60;action=publicSupport?'price-war':'permit-challenge';
+  const publicSupport=legacyAllies(s).total>=3||s.rep>=60;action=publicSupport?'price-war':'permit-challenge';
   const increase=publicSupport?4:12;s.rival.pressure=clamp(s.rival.pressure+increase,0,100);
   if(action==='price-war'){s.eventBoostFactor=.94;s.eventBoostUntil=s.day+2;}
   entry={id:'vera-'+action,kind:'rival',emoji:'🏢',title:action==='price-war'?'StrikeCity lowers prices':'Vera contests the permits',text:action==='price-war'?'StrikeCity launches a discount campaign. Your regulars still have your back.':'Vera uses paperwork to slow your expansion. Community allies and legal help can counter her.',effect:`Vera pressure +${increase}. Rally neighbors or seek legal help.`,day:s.day};
@@ -940,8 +1003,8 @@ function rollRandomEvent(s){
  note(s,`${entry.emoji} ${entry.title}: ${entry.text}`,'feedback');
  return true;
 }
-function newDayStats(day){return {partyIncome:0,partyHeld:false,eventNotes:[],satisfied:0,unhappy:0,happinessDelta:0,loanPayment:0,techServices:0,techPartsBought:0,techExpenses:0,laneHours:0,day,week:calendar(day).week,weekday:calendar(day).weekday,arcadePlays:0,leagueIncome:0,leagueHeld:false,leagueHours:0,arrivals:0,served:0,left:0,waited:0,benchSaves:0,spentOnSnacks:0,snackOrders:0,snackMisses:0,barOrders:0,barMisses:0,walkIns:0,staffPay:0,laneIncome:0,shoeIncome:0,snackIncome:0,barIncome:0,otherIncome:0,marketingSpend:0,capex:0,expenses:0,income:0,net:0,groups:[],feedback:[],events:[]};}
-function newGame(seed=271828){return {version:20,arcadePrices:{},attractionFees:{},shopPrice:12,cityLeagues:{},departmentEquipment:{},seasonHistory:[],circuitWins:{},staffDepartures:[],departmentAchievements:{},staffIssues:[],lastStaffIssueDay:-100,teamStory:{mayaIntroduced:false,leoJoined:false,firstFrame:{status:"locked",shots:[],lastResult:""}},districts:{oldtown:{owner:"vera",victories:0}},tactical:null,battle:null,locationName:'The Back Alley',portfolio:{activeId:'home',snapshots:{},opened:[]},campaignStory:newCampaign(),bookings:[],bookingSerial:0,roomDetails:{},vipGroups:Object.fromEntries(VIP_GROUPS.map(g=>[g.id,{visits:0,lastDay:0}])),hardshipUses:0,emergencyCoverageUntil:0,rival:{pressure:0,community:0,protectionUntil:0,lastResponseDay:0},story:freshStory(),patrons:freshPatrons(),seed:seed>>>0,laneRotation:0,storyCursor:0,day:1,hour:OPEN,cash:600,startupPending:true,startupFinance:null,starterStyle:null,loan:{balance:0,payment:0,initial:0,lastPaymentDay:0},happiness:65,happinessHistory:[],specialty:null,landOwned:false,expansionStage:0,outages:{},lastRandomEventDay:-100,eventBoostUntil:0,eventBoostFactor:1,eventQueue:[],eventHistory:[],lastPartyRequestDay:-100,pendingPartyRequest:null,partyBooking:null,lastEncounterDay:0,encounters:[],partnerships:{school:false,teams:false,charity:false,office:false,neighbors:false},earned:0,rep:0,totalServed:0,minVenueLevel:1,
+function newDayStats(day){return {partyIncome:0,partyHeld:false,eventNotes:[],satisfied:0,unhappy:0,happinessDelta:0,loanPayment:0,techServices:0,techPartsBought:0,techExpenses:0,laneHours:0,day,week:calendar(day).week,weekday:calendar(day).weekday,arcadePlays:0,leagueIncome:0,leagueHeld:false,leagueHours:0,arrivals:0,served:0,left:0,waited:0,benchSaves:0,spentOnSnacks:0,snackOrders:0,snackMisses:0,barOrders:0,barMisses:0,walkIns:0,staffPay:0,laneIncome:0,shoeIncome:0,snackIncome:0,barIncome:0,otherIncome:0,arcadeIncome:0,proshopIncome:0,attractionIncome:0,attractionGuests:0,marketingSpend:0,capex:0,expenses:0,income:0,net:0,groups:[],feedback:[],events:[]};}
+function newGame(seed=271828){return {version:20,arcadePrices:{},attractionFees:{},shopPrice:12,cityLeagues:{},departmentEquipment:{},mastery:{},menuUnlocked:{},landmarks:{},seasonHistory:[],circuitWins:{},staffDepartures:[],departmentAchievements:{},staffIssues:[],lastStaffIssueDay:-100,teamStory:{mayaIntroduced:false,leoJoined:false,firstFrame:{status:"locked",shots:[],lastResult:""}},districts:{oldtown:{owner:"vera",victories:0}},tactical:null,battle:null,locationName:'The Back Alley',portfolio:{activeId:'home',snapshots:{},opened:[]},campaignStory:newCampaign(),bookings:[],bookingSerial:0,roomDetails:{},vipGroups:Object.fromEntries(VIP_GROUPS.map(g=>[g.id,{visits:0,lastDay:0}])),hardshipUses:0,emergencyCoverageUntil:0,rival:{pressure:0,community:0,protectionUntil:0,lastResponseDay:0},story:freshStory(),patrons:freshPatrons(),seed:seed>>>0,laneRotation:0,storyCursor:0,day:1,hour:OPEN,cash:600,startupPending:true,startupFinance:null,starterStyle:null,loan:{balance:0,payment:0,initial:0,lastPaymentDay:0},happiness:65,happinessHistory:[],specialty:null,landOwned:false,expansionStage:0,outages:{},lastRandomEventDay:-100,eventBoostUntil:0,eventBoostFactor:1,eventQueue:[],eventHistory:[],lastPartyRequestDay:-100,pendingPartyRequest:null,partyBooking:null,lastEncounterDay:0,encounters:[],partnerships:{school:false,teams:false,charity:false,office:false,neighbors:false},earned:0,rep:0,totalServed:0,minVenueLevel:1,
  built:{roof:true},lanes:[],parts:4,benches:0,construction:[],facilityNotices:[],campaign:null,barStock:0,barPrice:9,barVisits:0,barStockById:Object.fromEntries(DRINKS.map(i=>[i.id,0])),barPrices:Object.fromEntries(DRINKS.map(i=>[i.id,i.price])),arcadeVisits:0,arcadeMachines:{},fixtures:{},wallPaint:'original',league:{active:false,season:0,sessions:0,totalRevenue:0,lastDay:0},nextDayCharges:{capex:0,marketingSpend:0},
  roomPlacements:{},roomTiers:{},roomVisits:{snack:0,bar:0,arcade:0,proshop:0},snackStock:{soda:0,popcorn:0,hotdog:0,pizza:0,nachos:0,pretzel:0,icecream:0,fries:0,burger:0,cheeseburger:0},snackPrices:Object.fromEntries(SNACKS.map(x=>[x.id,x.price])),
  pricing:{lane:18,shoes:3},deliveries:[],lowStockThreshold:3,employees:[],employeeSerial:0,partyCounter:0,queue:[],active:[],sceneGroups:[],
@@ -1086,17 +1149,35 @@ function payStaff(s){let total=0;
  }
  if(isBuilt(s,'staff'))total+=16; // daily Lane Technician contract, separate from servicing and spare parts
  total=money(total);s.today.staffPay=total;s.today.expenses=money(s.today.expenses+total);s.cash=money(s.cash-total);}
-function drinkUnlocked(s,id){const i=DRINKS.find(x=>x.id===id);return !!(i&&isBuilt(s,'bar')&&s.barVisits>=i.visits&&venueLevel(s)>=i.level&&(!i.expandedOnly||s.roomTiers.bar===2));}
-function restockDrink(s,id){const i=DRINKS.find(x=>x.id===id);if(!drinkUnlocked(s,id))return {ok:false,reason:'Drink not unlocked yet'};return orderStock(s,'bar',id,i.pack,i.cost,i.name);}
+// v1.11 menus grow one item at a time. Each night the next item whose visit count is reached joins the menu.
+const MENU_ORDER={snack:[['soda',0],['popcorn',0],['fries',8],['burger',20],['pretzel',35],['hotdog',55],['cheeseburger',80],['icecream',110],['pizza',150],['nachos',200]],
+ drink:[['beer',0],['wine',6],['cider',18],['margarita',35],['mocktail',55],['oldfashioned',85]],
+ machine:[['pinball',0],['crane',5],['invaders',15],['hockey',35],['racer',60]]};
+const MENU_ROOM={snack:'snack',drink:'bar',machine:'arcade'},MENU_LIST={snack:()=>SNACKS,drink:()=>DRINKS,machine:()=>MACHINES};
+function menuCounter(s,cat){return cat==='snack'?(s.roomVisits?.snack||0):cat==='drink'?(s.barVisits||0):(s.arcadeVisits||0);}
+function menuNeed(cat,id){return (MENU_ORDER[cat].find(x=>x[0]===id)||[0,0])[1];}
+function menuOpen(s,cat,id){const item=MENU_LIST[cat]().find(x=>x.id===id);if(!item||!isBuilt(s,MENU_ROOM[cat]))return false;if(item.expandedOnly&&s.roomTiers?.[MENU_ROOM[cat]]!==2)return false;
+ return menuNeed(cat,id)===0||!!s.menuUnlocked?.[cat]?.includes(id);}
+function menuNext(s,cat){for(const [id,need] of MENU_ORDER[cat]){if(menuOpen(s,cat,id))continue;const item=MENU_LIST[cat]().find(x=>x.id===id);return {id,need,name:item.name,emoji:item.emoji,have:menuCounter(s,cat),expandedOnly:!!item.expandedOnly};}return null;}
+function syncMenus(s,silent=false){s.menuUnlocked??={};for(const cat of Object.keys(MENU_ORDER)){if(!isBuilt(s,MENU_ROOM[cat]))continue;const list=s.menuUnlocked[cat]??=[];
+ for(const [id,need] of MENU_ORDER[cat]){if(need===0||list.includes(id))continue;const item=MENU_LIST[cat]().find(x=>x.id===id);if(item.expandedOnly&&s.roomTiers?.[MENU_ROOM[cat]]!==2)continue;
+  if(menuCounter(s,cat)>=need){list.push(id);if(!silent){const where=cat==='machine'?'can now be bought for the arcade':cat==='drink'?'is now on the bar menu':'is now on the menu';note(s,`${item.emoji} New: ${item.name} ${where}.`,'build');log(s,`${item.name} ${where}.`);}}break;}}}
+function legacyMenuOpen(s,cat,id){const i=MENU_LIST[cat]().find(x=>x.id===id),room=MENU_ROOM[cat];if(!i||!isBuilt(s,room))return false;const exp=!i.expandedOnly||s.roomTiers?.[room]===2;
+ if(cat==='snack')return venueLevel(s)>=i.level&&(s.roomVisits?.snack||0)>=(i.visits||0)&&exp;if(cat==='drink')return s.barVisits>=i.visits&&venueLevel(s)>=i.level&&exp;return s.arcadeVisits>=i.plays&&venueLevel(s)>=i.level&&exp;}
+function ensureMenus(s){if(!s||typeof s!=='object')return s;if(!s.menuUnlocked||typeof s.menuUnlocked!=='object'||Array.isArray(s.menuUnlocked)){s.menuUnlocked={};
+ for(const cat of Object.keys(MENU_ORDER))s.menuUnlocked[cat]=MENU_ORDER[cat].map(x=>x[0]).filter(id=>legacyMenuOpen(s,cat,id)||(cat==='machine'&&s.machines?.[id]));}
+ for(const cat of Object.keys(MENU_ORDER))if(!Array.isArray(s.menuUnlocked[cat]))s.menuUnlocked[cat]=[];else s.menuUnlocked[cat]=s.menuUnlocked[cat].filter(id=>typeof id==='string'&&MENU_ORDER[cat].some(x=>x[0]===id));return s;}
+function drinkUnlocked(s,id){return menuOpen(s,'drink',id);}
+function restockDrink(s,id){const i=DRINKS.find(x=>x.id===id);if(!drinkUnlocked(s,id))return {ok:false,reason:'Drink not unlocked yet'};return orderStock(s,'bar',id,i.pack+(piece(s,'bar',2)?2:0),i.cost,i.name);}
 function setDrinkPrice(s,id,v){const i=DRINKS.find(x=>x.id===id);v=Number(v);if(!i||!Number.isInteger(v)||v<i.price-2||v>i.price+5)return {ok:false,reason:'Price outside permitted range'};s.barPrices[id]=v;return {ok:true};}
 function restockBar(s){return restockDrink(s,'beer');}
 function setBarPrice(s,v){return setDrinkPrice(s,'beer',v);}
-function machineUnlocked(s,id){const i=MACHINES.find(x=>x.id===id);return !!(i&&isBuilt(s,'arcade')&&s.arcadeVisits>=i.plays&&venueLevel(s)>=i.level&&(!i.expandedOnly||s.roomTiers.arcade===2));}
-function buyMachine(s,id){const i=MACHINES.find(x=>x.id===id);if(!machineUnlocked(s,id))return {ok:false,reason:'Machine not unlocked yet'};if(s.arcadeMachines[id])return {ok:false,reason:'Already owned'};const cap=s.roomTiers.arcade===2?5:3;if(Object.values(s.arcadeMachines).filter(Boolean).length>=cap)return {ok:false,reason:'Expand the arcade to fit more machines'};if(!spend(s,i.cost))return {ok:false,reason:'Not enough cash'};s.arcadeMachines[id]=true;recordCharge(s,'capex',i.cost);note(s,`Installed ${i.name} in the arcade.`,'build');return {ok:true};}
+function machineUnlocked(s,id){return menuOpen(s,'machine',id);}
+function buyMachine(s,id){const i=MACHINES.find(x=>x.id===id);if(!machineUnlocked(s,id))return {ok:false,reason:'Machine not unlocked yet'};if(s.arcadeMachines[id])return {ok:false,reason:'Already owned'};const cap=arcadeCap(s);if(Object.values(s.arcadeMachines).filter(Boolean).length>=cap)return {ok:false,reason:'Expand the arcade to fit more machines'};if(!spend(s,i.cost))return {ok:false,reason:'Not enough cash'};s.arcadeMachines[id]=true;recordCharge(s,'capex',i.cost);note(s,`Installed ${i.name} in the arcade.`,'build');return {ok:true};}
 function buyFixture(s,id){const i=FIXTURES.find(x=>x.id===id);if(!i)return {ok:false,reason:'Unknown improvement'};if(s.fixtures[id])return {ok:false,reason:'Already installed'};if(!spend(s,i.cost))return {ok:false,reason:'Not enough cash'};s.fixtures[id]=true;recordCharge(s,'capex',i.cost);s.rep=money(s.rep+(id==='wallart'||id==='neon'?1.5:.8));note(s,`Installed ${i.name}.`,'build');return {ok:true};}
 function paintWall(s,id){const i=PAINTS.find(x=>x.id===id);if(!i)return {ok:false,reason:'Unknown paint'};if(id===s.wallPaint)return {ok:false,reason:'Already using this color'};if(!spend(s,i.cost))return {ok:false,reason:'Not enough cash'};s.wallPaint=id;recordCharge(s,'capex',i.cost);note(s,`Painted the walls ${i.name}.`,'build');return {ok:true};}
 function startLeague(s){if(lanes(s)<6)return {ok:false,reason:'Build all six lanes first'};if(s.league.active)return {ok:false,reason:'Weekly league is already active'};if(!spend(s,200))return {ok:false,reason:'League registration and promotion costs $200'};s.league.active=true;advanceStory(s);s.league.season++;s.league.sessions=0;s.league.lastDay=0;recordCharge(s,'capex',200);note(s,'Thursday Night League registrations opened! All six lanes are reserved Thursday 6–8 PM.','league');return {ok:true};}
-function snackUnlocked(s,id){const item=SNACKS.find(x=>x.id===id);return !!(item&&isBuilt(s,'snack')&&venueLevel(s)>=item.level&&(s.roomVisits.snack||0)>=(item.visits||0)&&(!item.expandedOnly||s.roomTiers.snack===2));}
+function snackUnlocked(s,id){return menuOpen(s,'snack',id);}
 function restockSnack(s,id){const item=SNACKS.find(x=>x.id===id);if(!item)return {ok:false,reason:'Unknown menu item'};
  if(!snackUnlocked(s,id))return {ok:false,reason:`Unlock at level ${item.level} and after ${item.visits||0} snack orders`};return orderStock(s,'snack',id,item.pack,item.cost,item.name);}
 function buyParts(s){if(!spend(s,45))return {ok:false,reason:'Not enough money'};s.parts+=5;log(s,'Bought 5 spare parts.');return {ok:true};}
@@ -1130,17 +1211,27 @@ function restockAuto(s){if(!countStaff(s,'stocker'))return;
  for(const i of DRINKS)if(drinkUnlocked(s,i.id)&&s.barStockById[i.id]+incoming(s,'bar',i.id)<=buffer&&s.cash>=i.cost+70)restockDrink(s,i.id);
 }
 function newParty(s){s.partyCounter++;
- const loyal=PATRON_PROFILES.filter(p=>s.patrons?.[p.id]?.visits>0),weight=Math.min(.34,.12+loyal.length*.028);
+ const loyal=PATRON_PROFILES.filter(p=>s.patrons?.[p.id]?.visits>0),weight=Math.min(.38,.12+loyal.length*.028+(piece(s,'style',3)?.04:0));
  const pick=roll(s)<weight?PATRON_PROFILES[Math.floor(roll(s)*PATRON_PROFILES.length)]:null;
  return {id:s.partyCounter,patronId:pick?.id||null,name:pick?.name||GUEST_NAMES[Math.floor(roll(s)*GUEST_NAMES.length)],size:2+Math.floor(roll(s)*3),waited:0};}
-function walkIn(s){const choices=[];if(staffed(s,'snack'))choices.push('snack');if(staffed(s,'bar'))choices.push('bar');if(isBuilt(s,'arcade'))choices.push('arcade');if(staffed(s,'proshop'))choices.push('shop');for(const x of NEW_ATTRACTIONS)if(s.built[x.id]&&!activeOutage(s,x.id))choices.push(x.id);
+function walkIn(s){const choices=[];if(staffed(s,'snack')){choices.push('snack');if(piece(s,'snack',1))choices.push('snack');}if(staffed(s,'bar')){choices.push('bar');if(piece(s,'bar',5))choices.push('bar');}if(isBuilt(s,'arcade')){choices.push('arcade');if(piece(s,'arcade',4))choices.push('arcade');}if(staffed(s,'proshop')){choices.push('shop');if(piece(s,'proshop',4))choices.push('shop');}for(const x of NEW_ATTRACTIONS)if(s.built[x.id]&&!activeOutage(s,x.id))choices.push(x.id);
  if(!choices.length)return;
  const p=newParty(s),dest=choices[Math.floor(roll(s)*choices.length)];s.today.arrivals++;s.today.walkIns++;greetPatron(s,p,'walkin');
  note(s,`${groupText(p)} popped in just for ${dest==='snack'?'a bite':dest==='bar'?'a drink':dest==='arcade'?'the arcade':'some gear'} — no bowling tonight.`,'arrival',p.id);
  if(dest==='snack')maybeSnack(s,p,'walkin');else if(dest==='bar')maybeBar(s,p,'walkin');else if(dest==='arcade')maybeArcade(s,p);
- else if(dest==='shop'){const price=shopPrice(s),f=priceDemand(price,SHOP_PRICE_BASE);if(f<1&&roll(s)>f){note(s,`${groupText(p)} browsed the pro shop but put the supplies back. Pricey.`,'shop',p.id);}else{const paid=price+(s.roomDetails.proshop?5:0);addIncome(s,'otherIncome',paid);s.roomVisits.proshop++;note(s,`${groupText(p)} bought pro-shop supplies (+$${paid}).`,'shop',p.id);}}else{const room=NEW_ATTRACTIONS.find(x=>x.id===dest);if(room){const fee=attractionFee(s,room),f=priceDemand(fee,room.fee);if(f<1&&roll(s)>f){note(s,`${groupText(p)} looked at the ${room.title} prices and changed their minds.`,dest,p.id);return;}const income=fee+(s.roomDetails[dest]?Math.round(fee*.2):0);addIncome(s,'otherIncome',income);s.roomVisits[dest]=(s.roomVisits[dest]||0)+1;note(s,`${groupText(p)} visited ${room.title} (+$${income}).`,dest,p.id);}}
+ else if(dest==='shop'){const price=shopPrice(s),f=priceDemand(price,SHOP_PRICE_BASE);if(f<1&&roll(s)>f){note(s,`${groupText(p)} browsed the pro shop but put the supplies back. Pricey.`,'shop',p.id);}else{const paid=money((price+(s.roomDetails.proshop?5:0))*saleMult(s,'proshop'));addIncome(s,'otherIncome',paid);s.today.proshopIncome=money((s.today.proshopIncome||0)+paid);s.roomVisits.proshop++;note(s,`${groupText(p)} bought pro-shop supplies (+$${paid}).`,'shop',p.id);}}else{const room=NEW_ATTRACTIONS.find(x=>x.id===dest);if(room){const fee=attractionFee(s,room),f=priceDemand(fee,room.fee);if(f<1&&roll(s)>f){note(s,`${groupText(p)} looked at the ${room.title} prices and changed their minds.`,dest,p.id);return;}const income=fee+(s.roomDetails[dest]?Math.round(fee*.2):0);addIncome(s,'otherIncome',income);s.roomVisits[dest]=(s.roomVisits[dest]||0)+1;note(s,`${groupText(p)} visited ${room.title} (+$${income}).`,dest,p.id);}}
 }
 function groupText(p){return `${p.name}'s group (${p.size})`;}
+// v1.11: every attraction brings its own visitors each hour, so each one pays for itself on its own.
+function attractionChance(s){return clamp((.16+.03*alleyStars(s))*(s.landmarks?.annex?1.5:1),0,.75);}
+function attractionHour(s){if(!s.lanes.length)return;const t=Math.min(1.5,trafficMultiplier(s)),base=attractionChance(s);
+ for(const room of NEW_ATTRACTIONS){if(!s.built[room.id]||activeOutage(s,room.id))continue;if(roll(s)>=base*t)continue;
+  const fee=attractionFee(s,room),f=priceDemand(fee,room.fee);if(f<1&&roll(s)>f)continue;
+  const p=newParty(s);s.today.arrivals++;s.today.attractionGuests=(s.today.attractionGuests||0)+1;
+  const income=money((fee+(s.roomDetails[room.id]?Math.round(fee*.2):0))*(s.landmarks?.arena?1.15:1));addIncome(s,'otherIncome',income);s.today.attractionIncome=money((s.today.attractionIncome||0)+income);
+  s.roomVisits[room.id]=(s.roomVisits[room.id]||0)+1;note(s,`${groupText(p)} came just for the ${room.title} (+$${income}).`,room.id,p.id);}}
+// Bigger property, bigger bills: each wing and attraction adds hourly upkeep.
+function propertyUpkeep(s){return expansionStage(s)*4+NEW_ATTRACTIONS.filter(a=>s.built[a.id]).length*3+Object.keys(s.landmarks||{}).filter(k=>s.landmarks[k]).length*8;}
 // Expected bowling groups per hour, not a near-guaranteed arrival on each of three rolls.
 // Early days are quiet; demand grows with track record, investment and promotion.
 function chanceOfArrival(s){
@@ -1149,15 +1240,16 @@ function chanceOfArrival(s){
  const reputation=Math.min(.70,Math.max(0,s.rep)/100*.70);
  const regulars=Math.min(.46,(s.totalServed||0)/110*.46);
  const capacity=Math.max(0,n-1)*.17;
- const investments=GUEST_TRAFFIC_BONUS(s,openRooms)+departmentBenefit(s,'style');
+ const investments=GUEST_TRAFFIC_BONUS(s,openRooms);
  const marketing=(activeCampaign(s)?.boost||0)*2.2;
  const specialty=s.specialty==='community'?.15:s.specialty==='family'?.12:.06;
  const pricePenalty=Math.max(-.18,((s.pricing.lane-18)/18)*.38+((s.pricing.shoes-3)/3)*.13);
- return clamp(.24+reputation+regulars+loyal*.035+capacity+investments+marketing+specialty-pricePenalty,.06,4.25);
+ const landmarks=(s.landmarks?.halloffame?.25:0)+(s.landmarks?.marquee?.5:0);
+ return clamp((.24+reputation+regulars+loyal*.035+capacity+investments+marketing+specialty+landmarks-pricePenalty)*trafficBoost(s),.06,4.25+1.25*expansionStage(s));
 }
 function trafficMultiplier(s){
  const dow=calendar(s.day).dayIndex, dayFactor=[.70,.78,.85,.96,1.24,1.42,1.20][dow];
- const clockFactor= s.hour<16?.48:s.hour<18?.74:s.hour<20?1.17:1.37;
+ const clockFactor=(s.hour<16?.48:s.hour<18?.74:s.hour<20?1.17:1.37)*(s.hour>=18&&piece(s,'style',2)?1.05:1);
  const partnerFactor=PARTNERSHIP_CATALOG.reduce((n,p)=>n*(s.partnerships?.[p.id]&&(p.id!=='school'||dow<=4)?1+p.boost:1),1);
  const rivalFactor=s.campaignStory?.path==='backalley'?threatTier(s).traffic*((s.campaignStory.turf?.lookoutUntil||0)>=s.day?.95:1):s.rival?.protectionUntil>=s.day?1:Math.max(.83,1-(s.rival?.pressure||0)*.002);
  const eventFactor=(s.eventBoostUntil>=s.day?(s.eventBoostFactor||1):1)*partnerFactor*rivalFactor;
@@ -1165,7 +1257,7 @@ function trafficMultiplier(s){
 }
 function GUEST_TRAFFIC_BONUS(s,openRooms){return openRooms*.10+Math.max(0,alleyStars(s)-1)*.12+(isBuilt(s,'lights')?.18:0)+s.ownerSkills.promoter*.16+(s.fixtures.neon?.06:0);}
 function addIncome(s,category,amount){s.today[category]+=amount;s.today.income+=amount;s.cash=money(s.cash+amount);s.earned+=amount;}
-function serviceFactor(s,role){const team=s.employees.filter(e=>e.role===role);if(!team.length)return .7;let happiness=team.reduce((n,e)=>n+e.morale,0)/team.length,skill=team.reduce((n,e)=>n+e.skill,0)/team.length;const specialist=team.some(e=>e.specialty==='speed')?.04:0;return clamp(.75+Math.min(5,skill)*.075+(happiness-70)/330+specialist,.55,1.16);}
+function serviceFactor(s,role){const team=s.employees.filter(e=>e.role===role);if(!team.length)return .7;let happiness=team.reduce((n,e)=>n+e.morale,0)/team.length,skill=team.reduce((n,e)=>n+e.skill,0)/team.length;const specialist=team.some(e=>e.specialty==='speed')?.04:0;return clamp(.75+Math.min(5,skill)*.075+(happiness-70)/330+specialist,.55,1.16)+(role==='snack'&&piece(s,'snack',3)?.075:0);}
 // v1.09 pricing. Demand is exactly 1.0 at the default price, so an untouched alley plays the same
 // as before; higher prices sell less often, lower prices sell more often (within limits).
 const SHOP_PRICE_BASE=12;
@@ -1181,19 +1273,19 @@ function setShopPrice(s,delta){const [lo,hi]=PRICE_RANGES.shop(),v=shopPrice(s)+
 function ensurePricing(s){if(!s)return s;s.arcadePrices=s.arcadePrices&&typeof s.arcadePrices==='object'?s.arcadePrices:{};s.attractionFees=s.attractionFees&&typeof s.attractionFees==='object'?s.attractionFees:{};if(!Number.isInteger(s.shopPrice))s.shopPrice=SHOP_PRICE_BASE;for(const snap of Object.values(s.portfolio?.snapshots||{}))if(snap&&snap!==s)ensurePricing(snap);return s;}
 function maybeSnack(s,p,reason){if(!isBuilt(s,'snack')||activeOutage(s,'snack')){if(roll(s)<.34)s.today.snackMisses++;return;}if(!staffed(s,'snack')){if(roll(s)<.25)note(s,`${groupText(p)} found the snack counter closed. The popcorn apparently doesn't sell itself.`,'feedback',p.id);return;}
  const eligible=SNACKS.filter(i=>snackUnlocked(s,i.id));
- if(roll(s)>(reason==='wait'?.33:reason==='walkin'?.88:.52)*serviceFactor(s,'snack')*avgDemand(eligible,i=>s.snackPrices[i.id],i=>i.price))return;
+ if(roll(s)>(reason==='wait'?.33:reason==='walkin'?.88:.52)*serviceFactor(s,'snack')*orderBoost(s,'snack',reason)*avgDemand(eligible,i=>s.snackPrices[i.id],i=>clamp(s.snackPrices[i.id],i.price,i.price*priceTolerance(s,'snack'))))return;
  if(!eligible.length)return;
  const item=eligible[Math.floor(roll(s)*eligible.length)];if(s.snackStock[item.id]<=0){s.today.snackMisses++;note(s,`${groupText(p)} wanted ${item.name.toLowerCase()}, but it was sold out.`,'feedback',p.id);return;}
- s.snackStock[item.id]--;const price=s.snackPrices[item.id];addIncome(s,'snackIncome',price+(s.roomDetails.snack?2:0)+departmentBenefit(s,'snack')+(s.employees.some(e=>e.role==='snack'&&e.specialty==='quality')?1:0));s.today.snackOrders++;s.today.spentOnSnacks+=price;
- note(s,`${groupText(p)} bought ${item.name.toLowerCase()} (+$${price}).`,'snack',p.id);s.roomVisits.snack++;if(p.patronId==='bea')s.patrons.bea.loyalty=clamp(s.patrons.bea.loyalty+3,0,100);
+ s.snackStock[item.id]--;const price=s.snackPrices[item.id],paid=money((price+(s.roomDetails.snack?2:0)+departmentBenefit(s,'snack')+(s.employees.some(e=>e.role==='snack'&&e.specialty==='quality')?1:0))*saleMult(s,'snack'));addIncome(s,'snackIncome',paid);s.today.snackOrders++;s.today.spentOnSnacks+=price;
+ note(s,`${groupText(p)} bought ${item.name.toLowerCase()} (+$${paid}).`,'snack',p.id);s.roomVisits.snack++;if(p.patronId==='bea')s.patrons.bea.loyalty=clamp(s.patrons.bea.loyalty+3,0,100);
 }
-function maybeBar(s,p,reason){if(!isBuilt(s,'bar')||activeOutage(s,'bar')||!staffed(s,'bar')||roll(s)>((reason==='wait'?.26:reason==='walkin'?.88:.39)+(s.roomTiers.bar===2?.12:0))*serviceFactor(s,'bar')*avgDemand(DRINKS.filter(i=>drinkUnlocked(s,i.id)),i=>s.barPrices[i.id],i=>i.price))return;
+function maybeBar(s,p,reason){if(!isBuilt(s,'bar')||activeOutage(s,'bar')||!staffed(s,'bar')||roll(s)>((reason==='wait'?.26:reason==='walkin'?.88:.39)+(s.roomTiers.bar===2?.12:0))*serviceFactor(s,'bar')*orderBoost(s,'bar',reason)*avgDemand(DRINKS.filter(i=>drinkUnlocked(s,i.id)),i=>s.barPrices[i.id],i=>clamp(s.barPrices[i.id],i.price,i.price*priceTolerance(s,'bar'))))return;
  const unlocked=DRINKS.filter(i=>drinkUnlocked(s,i.id));if(!unlocked.length)return;
  const stocked=unlocked.filter(i=>s.barStockById[i.id]>0);if(!stocked.length){s.today.barMisses++;note(s,`${groupText(p)} found the bar out of drinks.`,'feedback',p.id);return;}
- const drink=stocked[Math.floor(roll(s)*stocked.length)];s.barStockById[drink.id]--;s.barStock=Math.max(0,s.barStock-1);const price=s.barPrices[drink.id];addIncome(s,'barIncome',price+(s.specialty==='lounge'?2:0)+(s.roomDetails.bar?2:0)+departmentBenefit(s,'bar')+(s.employees.some(e=>e.role==='bar'&&e.specialty==='upsell')?1:0));s.today.barOrders++;s.barVisits++;s.roomVisits.bar++;if(p.patronId==='rosa')s.patrons.rosa.loyalty=clamp(s.patrons.rosa.loyalty+3,0,100);
- note(s,`${groupText(p)} ordered ${drink.name.toLowerCase()} at the bar (+$${price}).`,'bar',p.id);}
-function maybeArcade(s,p){if(!isBuilt(s,'arcade')||activeOutage(s,'arcade')||roll(s)>.88*avgDemand(MACHINES.filter(i=>s.arcadeMachines[i.id]),i=>arcadePrice(s,i),i=>i.fee))return;const owned=MACHINES.filter(i=>s.arcadeMachines[i.id]);if(!owned.length)return;
- const machine=owned[Math.floor(roll(s)*owned.length)];addIncome(s,'otherIncome',arcadePrice(s,machine)+(s.roomDetails.arcade?1:0)+departmentBenefit(s,'arcade'));s.today.arcadePlays++;s.arcadeVisits++;s.roomVisits.arcade++;if(s.campaignStory?.path==='backalley'){casinoPatronRound(s);const tip=s.hour>=18?Math.max(1,Math.floor(machine.fee*.8)):0;if(tip){addIncome(s,'otherIncome',tip);s.campaignStory.nightOps.nightRevenue+=tip;}advanceBackAlley(s);}if(p.patronId==='dex')s.patrons.dex.loyalty=clamp(s.patrons.dex.loyalty+3,0,100);note(s,`${groupText(p)} played ${s.campaignStory?.path==='backalley'?darkMachineName(machine.id):machine.name} at the ${backAlleyArcadeName(s)} (+$${machine.fee}).`,'arcade',p.id);}
+ const drink=stocked[Math.floor(roll(s)*stocked.length)];s.barStockById[drink.id]--;s.barStock=Math.max(0,s.barStock-1);const price=s.barPrices[drink.id],paid=money((price+(s.specialty==='lounge'?2:0)+(s.roomDetails.bar?2:0)+departmentBenefit(s,'bar')+(s.employees.some(e=>e.role==='bar'&&e.specialty==='upsell')?1:0))*saleMult(s,'bar'));addIncome(s,'barIncome',paid);s.today.barOrders++;s.barVisits++;s.roomVisits.bar++;if(p.patronId==='rosa')s.patrons.rosa.loyalty=clamp(s.patrons.rosa.loyalty+3,0,100);
+ note(s,`${groupText(p)} ordered ${drink.name.toLowerCase()} at the bar (+$${paid}).`,'bar',p.id);}
+function maybeArcade(s,p){if(!isBuilt(s,'arcade')||activeOutage(s,'arcade')||roll(s)>.88*orderBoost(s,'arcade')*avgDemand(MACHINES.filter(i=>s.arcadeMachines[i.id]),i=>arcadePrice(s,i),i=>i.fee))return;const owned=MACHINES.filter(i=>s.arcadeMachines[i.id]);if(!owned.length)return;
+ const machine=owned[Math.floor(roll(s)*owned.length)];const plays=piece(s,'arcade',3)&&roll(s)<.25?2:1;let earned=0;for(let k=0;k<plays;k++){const v=money((arcadePrice(s,machine)+(s.roomDetails.arcade?1:0)+departmentBenefit(s,'arcade'))*saleMult(s,'arcade'));earned+=v;addIncome(s,'otherIncome',v);s.today.arcadeIncome=money((s.today.arcadeIncome||0)+v);}s.today.arcadePlays+=plays-1;s.today.arcadePlays++;s.arcadeVisits++;s.roomVisits.arcade++;if(s.campaignStory?.path==='backalley'){casinoPatronRound(s);const tip=s.hour>=18?Math.max(1,Math.floor(machine.fee*.8)):0;if(tip){addIncome(s,'otherIncome',tip);s.campaignStory.nightOps.nightRevenue+=tip;}advanceBackAlley(s);}if(p.patronId==='dex')s.patrons.dex.loyalty=clamp(s.patrons.dex.loyalty+3,0,100);note(s,`${groupText(p)} played ${s.campaignStory?.path==='backalley'?darkMachineName(machine.id):machine.name} at the ${backAlleyArcadeName(s)}${plays>1?' twice':''} (+$${money(earned)}).`,'arcade',p.id);}
 function serve(s,p,free){
  // Rotate lane assignments so even quieter alleys use lanes 4, 5 and 6.
  const rotation=s.laneRotation||0;const pick=free.findIndex(l=>l.id>rotation);const lane=free.splice(pick>=0?pick:0,1)[0];
@@ -1202,7 +1294,7 @@ function serve(s,p,free){
  const bookingStart=s.partyBooking?.status==='accepted'&&s.partyBooking.day===s.day?s.partyBooking.start:CLOSE;
  const leagueStart=s.league.active&&calendar(s.day).dayIndex===3&&lane.id<=6?18:CLOSE;
  const hours=Math.max(1,Math.min(desiredHours,CLOSE-s.hour,bookingStart>s.hour?bookingStart-s.hour:CLOSE-s.hour,leagueStart>s.hour?leagueStart-s.hour:CLOSE-s.hour));
- const fare=s.pricing.lane,shoe=s.pricing.shoes*p.size;addIncome(s,'laneIncome',fare);s.today.laneHours++;addIncome(s,'shoeIncome',shoe);
+ const fare=money((s.pricing.lane+laneFareBonus(s))*saleMult(s,'lanes')),shoe=s.pricing.shoes*p.size;addIncome(s,'laneIncome',fare);s.today.laneHours++;addIncome(s,'shoeIncome',shoe);
  if(laneKit(lane,'return')){s.today.happyReturns=(s.today.happyReturns||0)+1;}
  greetPatron(s,p,'bowling');s.active.push({party:p,laneId:lane.id,ends:s.hour+hours,hours});s.today.served++;s.totalServed++;s.today.groups.push({id:p.id,name:p.name,size:p.size,lane:lane.id,waited:p.waited,hours});
  note(s,`${groupText(p)} checked in${p.waited?' after waiting '+p.waited+' hr':''}; booked lane ${lane.id} for ${hours} hour${hours===1?'':'s'}.`,'bowling',p.id);
@@ -1231,10 +1323,10 @@ function finishDay(s){const t=s.today;t.facilities={snack:isBuilt(s,'snack'),bar
  if(t.arrivals>=5&&!s.fixtures.ballracks&&s.day>=12)complaints.push('A better selection of house balls would help guests');
  if(t.arcadePlays>0)complaints.unshift(`${t.arcadePlays} ${s.campaignStory?.path==='backalley'?'casino games':'arcade games'} played today`);
  t.feedback=complaints;
- if(t.served>0)s.rep=money(s.rep+Math.min(2,t.served*.19)+(s.fixtures.restrooms?.2:0)+(s.fixtures.ballracks?.12:0)+(s.specialty==='community'?.12:0));
+ if(t.served>0)s.rep=money(s.rep+(Math.min(2,t.served*.19)+(s.fixtures.restrooms?.2:0)+(s.fixtures.ballracks?.12:0)+(s.specialty==='community'?.12:0))*(piece(s,'style',4)?1.25:1));
  if(s.day>4&&t.left>t.served+2)s.rep=Math.max(0,money(s.rep-.35));
  if(s.league.active&&t.leagueHours===2&&calendar(s.day).dayIndex===3&&s.league.lastDay!==s.day){
-  const quality=s.lanes.reduce((n,l)=>n+l.condition,0)/s.lanes.length;const leagueFriends=Object.values(s.patrons||{}).filter(p=>p.leagueMember).length;const payout=Math.round(((125+s.rep*.35+quality*.22+roll(s)*45)*(s.specialty==='sport'?1.2:1))+leagueFriends*8);
+  const quality=s.lanes.reduce((n,l)=>n+l.condition,0)/s.lanes.length;const leagueFriends=Object.values(s.patrons||{}).filter(p=>p.leagueMember).length;const payout=Math.round((((125+s.rep*.35+quality*.22+roll(s)*45)*(s.specialty==='sport'?1.2:1))+leagueFriends*8)*(s.landmarks?.broadcast?2:1)*(piece(s,'lanes',4)?1.15:1));
   addIncome(s,'leagueIncome',payout);s.league.totalRevenue+=payout;s.league.sessions++;s.league.lastDay=s.day;t.leagueHeld=true;s.rep=money(s.rep+2.5);grantXP(s,14);
   note(s,`Thursday League night! ${s.league.sessions} weekly session(s) hosted, +$${payout} in fees and refreshments.`,'league');
  }
@@ -1245,14 +1337,15 @@ function finishDay(s){const t=s.today;t.facilities={snack:isBuilt(s,'snack'),bar
  // Count each primary bowling visit once; shortages add a small, bounded penalty.
  t.satisfied=t.served;t.unhappy=t.left;
  const score=clamp(3*t.satisfied-2*t.unhappy-Math.min(5,(t.snackMisses||0)+(t.barMisses||0))+Math.min(5,t.happyReturns||0)+(s.roomDetails.snack?1:0)+(s.roomDetails.bar?1:0),-12,15);
- const target=clamp(65+score*2+(s.specialty==='family'&&s.fixtures.wallart?4:0),0,100);
+ const target=clamp(65+score*2+(s.specialty==='family'&&s.fixtures.wallart?4:0)+comfortHappiness(s),0,100);
  const oldH=s.happiness;s.happiness=clamp(Math.round(.82*s.happiness+.18*target),0,100);t.happinessDelta=s.happiness-oldH;t.happiness=s.happiness;
  s.happinessHistory.push({day:s.day,value:s.happiness});s.happinessHistory=s.happinessHistory.slice(-35);
  if(s.loan.balance>0&&calendar(s.day).dayIndex===6&&s.loan.lastPaymentDay!==s.day){
   const due=Math.min(s.loan.balance,s.loan.payment);if(s.cash>=due){s.cash=money(s.cash-due);s.loan.balance=money(s.loan.balance-due);t.loanPayment=due;t.expenses=money(t.expenses+due);s.loan.lastPaymentDay=s.day;log(s,`Paid $${due} toward the startup loan.`);}
   else complaints.push('The town loan payment was deferred until you have enough cash.');
  }
- staffWork(s);payStaff(s);maybeStaffConcern(s);nightShift(s);technicianShift(s);emergencyMechanicShift(s);weeklyPartnerBenefit(s);finishConstruction(s);syncDepartmentRewards(s);restockAuto(s);maybeRecruitLeo(s);if(!rivalAIMove(s))rollRandomEvent(s);checkCampaignVictory(s);t.net=money(t.income-t.expenses);
+ if(piece(s,'lanes',3))for(const l of s.lanes)l.condition=clamp(money(l.condition+3),15,100);
+ staffWork(s);payStaff(s);maybeStaffConcern(s);nightShift(s);technicianShift(s);emergencyMechanicShift(s);weeklyPartnerBenefit(s);finishConstruction(s);syncDepartmentRewards(s);syncMenus(s);restockAuto(s);maybeRecruitLeo(s);if(!rivalAIMove(s))rollRandomEvent(s);checkCampaignVictory(s);t.net=money(t.income-t.expenses);
  s.lastDay=structuredCloneSafe(t);s.dayReports.unshift(structuredCloneSafe(t));s.dayReports=s.dayReports.slice(0,21);compactReports(s);
  log(s,`Closed: ${t.served} groups bowled, ${t.left} left; +$${Math.round(t.net)} net.`);
 }
@@ -1269,29 +1362,29 @@ function tickHour(s){
  const h=s.hour;s.latestEvents=[];const oldSessions=s.active;s.active=[];
  for(const old of oldSessions){
   if((old.ends??h)>h){
-   s.active.push(old);addIncome(s,'laneIncome',s.pricing.lane);s.today.laneHours++;
+   s.active.push(old);addIncome(s,'laneIncome',money((s.pricing.lane+laneFareBonus(s))*saleMult(s,'lanes')));s.today.laneHours++;
    note(s,`${groupText(old.party)} stayed on lane ${old.laneId} another hour (+$${s.pricing.lane}).`,'bowling',old.party.id);
   }else{note(s,`${groupText(old.party)} finished their session on lane ${old.laneId} and headed out.`,'exit',old.party.id);maybeSnack(s,old.party,'exit');maybeBar(s,old.party,'exit');}
  }
  const calendarBooking=(s.bookings||[]).find(b=>b.status==='booked'&&b.day===s.day&&h>=b.start&&h<b.end&&!b.paid);
  const venueBooking=(s.bookings||[]).find(b=>b.status==='booked'&&!b.offsite&&b.day===s.day&&h>=b.start&&h<b.end);
- if(calendarBooking&&!calendarBooking.paid){addIncome(s,'partyIncome',calendarBooking.remaining);calendarBooking.paid=true;note(s,`📆 ${calendarBooking.name} checked in! Final contract payment +$${calendarBooking.remaining}.`,'league');}
+ if(calendarBooking&&!calendarBooking.paid){const finalPay=money(calendarBooking.remaining*(piece(s,'snack',4)?1.15:1));addIncome(s,'partyIncome',finalPay);calendarBooking.paid=true;note(s,`📆 ${calendarBooking.name} checked in! Final contract payment +$${finalPay}.`,'league');}
  const booking=!!venueBooking||s.partyBooking&&s.partyBooking.status==='accepted'&&s.partyBooking.day===s.day&&h>=s.partyBooking.start&&h<s.partyBooking.end;
  const leagueEvening=s.league.active&&calendar(s.day).dayIndex===3&&h>=18&&h<20;if(leagueEvening){s.today.leagueHours++;note(s,'Thursday league has commandeered ALL SIX lanes until 8 PM. Walk-ins may need to wait.','league');}
- if(booking){s.today.partyHeld=true;if(!venueBooking){const amount=lanes(s)*s.pricing.lane*2;addIncome(s,'partyIncome',amount);note(s,`🎉 ${s.partyBooking.name} has reserved every lane, earning +$${amount} this hour.`,'league');}}
+ if(booking){s.today.partyHeld=true;if(!venueBooking){const amount=money(lanes(s)*s.pricing.lane*2*(piece(s,'snack',4)?1.15:1));addIncome(s,'partyIncome',amount);note(s,`🎉 ${s.partyBooking.name} has reserved every lane, earning +$${amount} this hour.`,'league');}}
  const free=s.lanes.filter(l=>l.condition>20&&!activeOutage(s,'lane'+l.id)&&!booking&&(!leagueEvening||l.id>6)&&!s.active.some(x=>x.laneId===l.id)); // league reserves the original six lanes, even after land expansion
  for(const [i,p] of s.queue.entries()){p.waited++;p.seated=i<s.benches*2;if(p.waited===2&&(p.seated||s.fixtures.tv)){s.today.benchSaves++;note(s,`${groupText(p)} is comfortable on the waiting bench and decided to stay.`,'bench',p.id);}}
  const stillWaiting=[];
- for(const p of s.queue){if(p.waited>=((p.seated||s.fixtures.tv||s.specialty==='community')?4+departmentBenefit(s,'comfort'):2+departmentBenefit(s,'comfort'))){s.today.left++;upsetPatron(s,p);note(s,`${groupText(p)} stormed out: “${quote(s,WAIT_COMPLAINTS)}”`,'left',p.id);}else stillWaiting.push(p);}
+ for(const p of s.queue){if(p.waited>=((p.seated||s.fixtures.tv||s.specialty==='community')?4+departmentBenefit(s,'comfort'):2+departmentBenefit(s,'comfort'))&&!(masteryLevel(s,'comfort')&&roll(s)<masteryLevel(s,'comfort')*.015)){s.today.left++;upsetPatron(s,p);note(s,`${groupText(p)} stormed out: “${quote(s,WAIT_COMPLAINTS)}”`,'left',p.id);}else stillWaiting.push(p);}
  s.queue=stillWaiting;
  while(free.length&&s.queue.length)serve(s,s.queue.shift(),free);
  // No bowling traffic before the FIRST lane opens; shop-only customers may still visit.
  // A building without lanes is a quiet pre-opening construction site, not a queue disaster.
  // Three opportunities for group arrivals within an hour once lanes are usable.
- const demand=s.lanes.length?chanceOfArrival(s)*trafficMultiplier(s):0;
+ const demand=s.lanes.length?chanceOfArrival(s)*trafficMultiplier(s):0,arrivalRolls=5+expansionStage(s);
  if(h===18)checkVIPGroup(s);
  let arrivals=0;
- for(let i=0;i<5;i++)if(roll(s)<Math.min(.85,demand/5))arrivals++;
+ for(let i=0;i<arrivalRolls;i++)if(roll(s)<Math.min(.85,demand/arrivalRolls))arrivals++;
  for(let i=0;i<arrivals;i++){
    const p=newParty(s);s.today.arrivals++;note(s,`${groupText(p)} arrived at the front desk.`,'arrival',p.id);
    if(roll(s)<.26)note(s,`Overheard from ${p.name}: “${quote(s,s.campaignStory?.path==='backalley'?NOIR_GOSSIP:ALLEY_GOSSIP)}”`,'feedback',p.id);
@@ -1300,14 +1393,15 @@ function tickHour(s){
    else{s.today.left++;upsetPatron(s,p);note(s,`${groupText(p)} stomped out: “${quote(s,WAIT_COMPLAINTS)}”`,'left',p.id);}
  }
  // Some visitors are here for the shops, not the bowling. Real purchases are logged with room destinations.
- if((isBuilt(s,'snack')||isBuilt(s,'bar')||isBuilt(s,'arcade'))&&roll(s)<.28+(activeCampaign(s)?.boost||0)/3+(s.specialty==='family'?.12:0)+(s.specialty==='lounge'?.08:0))walkIn(s);
+ if((isBuilt(s,'snack')||isBuilt(s,'bar')||isBuilt(s,'arcade'))&&roll(s)<.28+(activeCampaign(s)?.boost||0)/3+(s.specialty==='family'?.12:0)+(s.specialty==='lounge'?.08:0)+(piece(s,'style',1)?.08:0))walkIn(s);
  // Individual arcade machines are played by actual parties; no automatic imaginary revenue.
- if(staffed(s,'proshop')&&s.today.served>0&&roll(s)<(s.roomTiers.proshop===2?.44:.27)*serviceFactor(s,'proshop')){
+ if(staffed(s,'proshop')&&s.today.served>0&&roll(s)<(s.roomTiers.proshop===2?.44:.27)*serviceFactor(s,'proshop')*orderBoost(s,'proshop')){
   const upgraded=s.roomTiers.proshop===2,products=upgraded?['grip tape','bowling glove','cleaning kit','bowling ball polish']:['bowling supplies'];
-  const product=products[Math.floor(roll(s)*products.length)],amount=upgraded?19:12;
-  addIncome(s,'otherIncome',amount+departmentBenefit(s,'proshop')+(s.employees.some(e=>e.role==='proshop'&&e.specialty==='upsell')?1:0));const guest=s.active[0]?.party;if(guest){note(s,`${groupText(guest)} bought ${product} from the pro shop (+$${amount}).`,'shop',guest.id);s.roomVisits.proshop++;}
+  const product=products[Math.floor(roll(s)*products.length)],amount=upgraded?19:12;let shopPaid=0;
+  {const v=money((amount+departmentBenefit(s,'proshop')+(s.employees.some(e=>e.role==='proshop'&&e.specialty==='upsell')?1:0))*saleMult(s,'proshop'));addIncome(s,'otherIncome',v);shopPaid=v;s.today.proshopIncome=money((s.today.proshopIncome||0)+v);}const guest=s.active[0]?.party;if(guest){note(s,`${groupText(guest)} bought ${product} from the pro shop (+$${shopPaid}).`,'shop',guest.id);s.roomVisits.proshop++;}
  }
- const overhead=money((2.0+lanes(s)*.9+(isBuilt(s,'coaching')?.6:0)+(isBuilt(s,'lights')&&h>=15?1.4:0))*(1-.04*s.ownerSkills.manager));
+ attractionHour(s);
+ const overhead=money((2.0+lanes(s)*.9+(isBuilt(s,'coaching')?.6:0)+(isBuilt(s,'lights')&&h>=15?1.4:0)+propertyUpkeep(s))*(1-.04*s.ownerSkills.manager));
  s.today.expenses=money(s.today.expenses+overhead);s.cash=money(s.cash-overhead);
  // Upkeep is individual to each lane. The idle technician reduces wear.
  for(const lane of s.lanes){const used=s.active.some(x=>x.laneId===lane.id);if(used){lane.condition=clamp(money(lane.condition-(isBuilt(s,'staff')?.37:.88)*(s.specialty==='sport'?.8:1)*(laneKit(lane,'wood')?.6:1)*(1-departmentBenefit(s,'lanes'))-roll(s)*.28),15,100);}}
@@ -1372,7 +1466,7 @@ function legacyLeague(s,id){
  if(state.matches.length>=3)state.matches=[]; // begin a new short league season
  if(s.cash<d.fee)return {ok:false,reason:'League entry costs $'+d.fee};
  spend(s,d.fee);recordCharge(s,'capex',d.fee);
- const opponent=d.teams[state.matches.length];const skill=teamAvg(s)+(s.built.coaching?8:0)+(s.built.proshop?6:0)+Math.min(9,s.league.sessions*.5);
+ const opponent=d.teams[state.matches.length];const skill=teamAvg(s)+competitionBonus(s)+(s.built.coaching?8:0)+(s.built.proshop?6:0)+Math.min(9,s.league.sessions*.5);
  const score=Math.round(skill+(roll(s)-.5)*48),other=Math.round(d.need+(state.matches.length*3)+(roll(s)-.5)*42),won=score>=other;
  const match={day:s.day,opponent,score,opponentScore:other,won};state.matches.push(match);state.lastDay=s.day;
  if(won)s.rep=money(s.rep+1);grantXP(s,won?9:5);
@@ -1385,7 +1479,7 @@ function legacyDistrictFinal(s,id){
  if(state.champion)return {ok:false,reason:'Already the district champion'};
  if(state.lastDay===s.day)return {ok:false,reason:'Return tomorrow for the tournament final'};
  const fee=d.fee+85;if(s.cash<fee)return {ok:false,reason:'Championship entry costs $'+fee};spend(s,fee);recordCharge(s,'capex',fee);
- const bracket=[];let won=true;const skill=teamAvg(s)+(s.built.coaching?11:0)+(s.built.proshop?8:0)+Math.min(10,s.league.sessions*.4);
+ const bracket=[];let won=true;const skill=teamAvg(s)+competitionBonus(s)+(s.built.coaching?11:0)+(s.built.proshop?8:0)+Math.min(10,s.league.sessions*.4);
  for(let i=0;i<3;i++){const score=Math.round(skill+(roll(s)-.5)*44),other=Math.round(d.need+6+i*5+(roll(s)-.5)*42),match={opponent:d.teams[i],score,opponentScore:other,won:score>=other};bracket.push(match);if(!match.won){won=false;break;}}
  state.finals=bracket;state.lastDay=s.day;
  if(won){state.champion=true;s.rep=money(s.rep+4+(id==='civic'?4:0));s.cash=money(s.cash+(id==='docks'?1200:180));if(id==='warehouse')s.parts+=4;grantXP(s,22);note(s,`🏆 ${d.final} won! ${d.reward}. The next city's district league opens.`,'league');}
@@ -1711,12 +1805,12 @@ function getBowler(s,id){return s.bowlers.find(x=>x.id===id);}
 function trainCost(s,id,stat){const b=getBowler(s,id);if(!b||!['aim','spare','power','focus'].includes(stat))return null;return 45+Math.round(b[stat]*1.45);}
 function train(s,id,stat){const b=getBowler(s,id),cost=trainCost(s,id,stat);if(!b||cost===null)return {ok:false,reason:'Invalid training'};if(b[stat]>=95)return {ok:false,reason:'Already maxed'};if(!spend(s,cost))return {ok:false,reason:'Not enough money'};
  const gain=5+(isBuilt(s,'coaching')?2:0)+s.ownerSkills.coach;b[stat]=clamp(b[stat]+gain,0,95);if(s.campaignStory?.path==='backalley')b.loyalty=clamp((b.loyalty||50)+2,0,100);grantXP(s,6);log(s,`${b.name} trained ${stat} (+${gain}).`);return {ok:true};}
-function fitBall(s,id){const b=getBowler(s,id);if(!b)return {ok:false,reason:'Bowler not found'};if(!isBuilt(s,'proshop'))return {ok:false,reason:'Build the Pro Shop first'};if(b.ball)return {ok:false,reason:'Already fitted'};if(!spend(s,170))return {ok:false,reason:'Not enough money'};b.ball=true;grantXP(s,8);log(s,`${b.name} got a custom ball.`);return {ok:true};}
+function fitBall(s,id){const b=getBowler(s,id);if(!b)return {ok:false,reason:'Bowler not found'};if(!isBuilt(s,'proshop'))return {ok:false,reason:'Build the Pro Shop first'};if(b.ball)return {ok:false,reason:'Already fitted'};if(!spend(s,fittingCost(s)))return {ok:false,reason:'Not enough money'};b.ball=true;grantXP(s,8);log(s,`${b.name} got a custom ball.`);return {ok:true};}
 function recruit(s){if(lanes(s)<2)return {ok:false,reason:'Need at least two lanes'};if(!s.teamStory.leoJoined)return {ok:false,reason:'Complete Maya’s first frame and welcome Leo before recruiting more bowlers'};if(s.bowlers.length>=4)return {ok:false,reason:'Roster full'};if(!spend(s,320))return {ok:false,reason:'Not enough money'};
  const name=['Jules','Sam','Rory','Parker'][Math.max(0,s.bowlers.length-2)],id='recruit'+s.bowlers.length;const b={id,name,aim:29+Math.floor(roll(s)*8),spare:25+Math.floor(roll(s)*8),power:27+Math.floor(roll(s)*8),focus:24+Math.floor(roll(s)*8),ball:false,confidence:45,loyalty:50,crewReady:false};s.bowlers.push(b);grantXP(s,10);log(s,`${name} joined the team.`);return {ok:true};}
 function eligibility(s,t){const reasons=[];if(teamAvg(s)<t.needAvg)reasons.push(`average ${t.needAvg}`);if(s.rep<t.needRep)reasons.push(`reputation ${t.needRep}`);if(t.need.some(x=>!isBuilt(s,x)))reasons.push('facility needed');if(t.needLanes&&lanes(s)<t.needLanes)reasons.push(`${t.needLanes} lanes needed`);if((s.tournamentCooldown[t.id]||0)>s.day)reasons.push(`try again day ${s.tournamentCooldown[t.id]}`);if(s.cash<t.fee)reasons.push(`entry $${t.fee}`);return reasons;}
 function tournament(s,id){const t=TOURNAMENTS.find(x=>x.id===id);if(!t)return {ok:false,reason:'Tournament not found'};const missing=eligibility(s,t);if(missing.length)return {ok:false,reason:missing.join(' · ')};spend(s,t.fee);
- const score=Math.round(teamAvg(s)+(roll(s)-.5)*38),rival=Math.round(t.rival+(roll(s)-.5)*18),won=score>=rival,first=!(s.tournamentWins[t.id]||0),payout=won?Math.round(t.firstPrize*(first?1:.35)):Math.round(t.fee*.18);
+ const score=Math.round(teamAvg(s)+competitionBonus(s)+(roll(s)-.5)*38),rival=Math.round(t.rival+(roll(s)-.5)*18),won=score>=rival,first=!(s.tournamentWins[t.id]||0),payout=won?Math.round(t.firstPrize*(first?1:.35)):Math.round(t.fee*.18);
  s.cash+=payout;s.rep+=won?t.rep:3;grantXP(s,won?24:11);if(won)s.tournamentWins[t.id]=(s.tournamentWins[t.id]||0)+1;advanceStory(s);s.tournamentCooldown[t.id]=s.day+t.cooldown;log(s,`${t.title}: ${won?'CHAMPIONS!':'Keep practicing!'} ${score}–${rival}.`);return {ok:true,won,score,rival,payout,tournament:t.title};}
 // Legacy competitive season: a narrated, multi-round bracket with skill AND chance.
 const LEAGUE_CIRCUIT=[
@@ -1731,7 +1825,7 @@ function runLeagueCircuit(s,id){if(s.campaignStory?.path!=='legacy')return {ok:f
  if(stage.qualifier&&!s.circuitWins?.[stage.qualifier])return {ok:false,reason:'Beat the preceding circuit stage first'};
  if(!s.league.active)return {ok:false,reason:'Start the Thursday league to enter the circuit'};
  const missing=eligibility(s,base);if(missing.length)return {ok:false,reason:missing.join(' · ')};
- spend(s,base.fee);const bracket=[];const skill=teamAvg(s)+(s.built.coaching?9:0)+(s.built.proshop?7:0)+(s.league.sessions||0)*.3;
+ spend(s,base.fee);const bracket=[];const skill=teamAvg(s)+competitionBonus(s)+(s.built.coaching?9:0)+(s.built.proshop?7:0)+(s.league.sessions||0)*.3;
  let won=true;for(let i=0;i<stage.teams.length;i++){const rivalBase=base.rival-9+i*6;
  const score=Math.round(skill+(roll(s)-.5)*34),opponent=Math.round(rivalBase+(roll(s)-.5)*28);
  bracket.push({round:i+1,opponent:stage.teams[i],score,opponentScore:opponent,won:score>=opponent});if(score<opponent){won=false;break;}}
@@ -1744,6 +1838,22 @@ function runLeagueCircuit(s,id){if(s.campaignStory?.path!=='legacy')return {ok:f
 function bowlShot(s,angle,spin,power){if(!s.lanes.length)return {ok:false,reason:'Build your first lane before practicing'};if(s.practiceLeft<=0)return {ok:false,reason:'Practice resets tomorrow'};angle=Number(angle);spin=Number(spin);power=Number(power);if(![angle,spin,power].every(Number.isFinite))return {ok:false,reason:'Invalid shot'};
  angle=clamp(angle,-10,10);spin=clamp(spin,-5,5);power=clamp(power,60,100);const condition=s.lanes[0].condition;const sweet=(100-condition)/28;const down=clamp(Math.round(10-Math.abs(angle+spin*.5-sweet)*1.35-(100-power)/29+(roll(s)-.5)*2.2),0,10);
  s.practiceLeft--;grantXP(s,down===10?5:2);s.practiceStreak=down===10?s.practiceStreak+1:0;log(s,`Practice: ${down===10?'STRIKE!':down+' pins'}.`);return {ok:true,down,result:down===10?'STRIKE!':down+' pins down'};}
+// v1.11 Landmark Projects: large late-game builds that keep paying back once the property is complete.
+const LANDMARKS=[
+ {id:'halloffame',name:'Hall of Fame Gallery',icon:'🏛️',cost:25000,stage:2,desc:'+12 reputation at once and steady extra guest traffic.'},
+ {id:'broadcast',name:'Broadcast Booth',icon:'📡',cost:50000,stage:3,desc:'League nights are televised: league payouts double and lane income rises 8%.'},
+ {id:'marquee',name:'Rooftop Marquee',icon:'🌆',cost:90000,stage:4,desc:'A sign the whole town can see: a large boost to guest traffic.'},
+ {id:'annex',name:'Family Fun Annex',icon:'🎡',cost:150000,stage:5,desc:'Every attraction draws 50% more visitors.'},
+ {id:'arena',name:'Championship Arena',icon:'🏟️',cost:250000,stage:5,needs:4,desc:'+15% on every sale and attraction ticket. Needs the other four landmarks.'}
+];
+function landmarkStatus(s,id){const L=LANDMARKS.find(x=>x.id===id);if(!L)return null;const owned=!!s.landmarks?.[id],count=LANDMARKS.filter(x=>s.landmarks?.[x.id]).length;
+ const reason=owned?'Built':expansionStage(s)<L.stage?`Needs property Wing ${L.stage}`:L.needs&&count<L.needs?`Needs the other ${L.needs} landmarks`:s.cash<L.cost?`Costs $${L.cost.toLocaleString()}`:null;return {...L,owned,ready:!owned&&!reason,reason};}
+function buildLandmark(s,id){const st=landmarkStatus(s,id);if(!st)return {ok:false,reason:'Unknown landmark'};if(!st.ready)return {ok:false,reason:st.reason};
+ spend(s,st.cost);recordCharge(s,'capex',st.cost);s.landmarks??={};s.landmarks[id]=s.day;if(id==='halloffame')s.rep=money(s.rep+12);
+ note(s,`${st.icon} Ribbon cut on the ${st.name}! ${st.desc}`,'build');log(s,`Built the ${st.name} landmark for $${st.cost.toLocaleString()}.`);grantXP(s,40);return {ok:true};}
+// v1.11 Legacy allies: outreach still counts, and district titles and devoted regulars now count too.
+function legacyAllies(s){const outreach=Math.max(0,Math.floor(s.rival?.community||0)),titles=Object.values(s.cityLeagues||{}).filter(x=>x?.champion).length,regulars=Math.min(2,Object.values(s.patrons||{}).filter(p=>(p?.loyalty||0)>=80&&(p?.visits||0)>=15).length);
+ return {outreach,titles,regulars,total:outreach+titles+regulars,need:4};}
 // Two playable towns share game code but keep entirely separate cash,
 // business clocks, upgrades, customer relationships, and *locked* story routes.
 function snapshotCenter(s){const copy=structuredCloneSafe(s);delete copy.portfolio;return copy;}
@@ -1753,6 +1863,11 @@ function openSecondTown(s){if(!canOpenSecondTown(s))return {ok:false,reason:'To 
  const other=newGame((s.seed+102971)>>>0);other.locationName='Riverside';other.portfolio=undefined;other.cash=1800;other.startupPending=false;other.startupFinance='franchise';other.starterStyle='original';other.story={unlocked:['inheritance'],pending:[],charter:false};other.log=['Day 1 · Riverside is your second town. It has its own budget and may choose a different story route.'];
  s.portfolio.snapshots.riverside=snapshotCenter(other);s.portfolio.opened.push('riverside');log(s,'Opened a second bowling center in Riverside. Both locations have independent story decisions.');return {ok:true};
 }
+function otherTownId(s){const port=s.portfolio;if(!port||!port.opened.includes('riverside'))return null;return port.activeId==='home'?'riverside':'home';}
+function transferFunds(s,amount){const other=otherTownId(s),snap=other&&s.portfolio.snapshots[other];if(!snap)return {ok:false,reason:'Open Riverside first'};
+ amount=Math.floor(Number(amount)||0);if(amount<100)return {ok:false,reason:'Send at least $100'};if(amount>s.cash)return {ok:false,reason:'Not enough cash on hand'};
+ s.cash=money(s.cash-amount);recordCharge(s,'capex',amount);snap.cash=money((snap.cash||0)+amount);const name=snap.locationName||(other==='home'?'The Back Alley':'Riverside');
+ log(s,`Sent $${amount.toLocaleString()} to ${name}.`);note(s,`💸 Sent $${amount.toLocaleString()} to ${name}.`,'build');return {ok:true,to:name};}
 function switchTown(s,id){
  const port=s.portfolio;if(!port)return null;if(id===port.activeId)return s;
  if(!['home',...port.opened].includes(id))return null;
@@ -1772,13 +1887,33 @@ function developmentScenario(mode='decision'){
  s.story.unlocked=['inheritance','firstlane','offer','established'];s.story.offerDay=17;s.story.pending=[];s.teamStory={mayaIntroduced:true,leoJoined:true,firstFrame:{status:'complete',shots:[8,2],total:10,lastResult:'Gus’s team photo is back on the wall.'}};s.bowlers.push({id:'leo',name:'Leo',aim:22,spare:19,power:24,focus:20,ball:false,confidence:55,loyalty:70,crewReady:false});syncDepartmentRewards(s,true);
  s.rival.pressure=22;s.rival.community=1;s.ownerXP=310;s.ownerPoints=3;s.loan.balance=780;s.loan.payment=150;s.startupPending=false;
  s.today=newDayStats(s.day);s.lastDay=newDayStats(s.day-1);s.dayReports=[];
+ delete s.menuUnlocked;ensureMenus(s);
  if(mode!=='decision'){chooseCampaign(s,mode);if(mode==='backalley'){s.campaignStory.nightOps.entrance=1;s.campaignStory.security=26;advanceBackAlley(s);const t=turfOf(s);t.lookoutUntil=s.day+1;t.tags.snack=s.day+2;}}
  return checkState(s)?s:null;
 }
 function checkState(s){return !!(s&&s.version===20&&s.cityLeagues&&s.departmentAchievements&&s.teamStory&&s.districts&&Array.isArray(s.staffIssues)&&s.campaignStory&&s.campaignStory.nightOps&&typeof s.campaignStory.nightOps.pitBoss==='boolean'&&Number.isInteger(s.campaignStory.nightOps.tableRounds)&&s.campaignStory.nightOps.tableRounds>=0&&NIGHT_DEFENSES.every(d=>Number.isInteger(s.campaignStory.nightOps[d.id])&&s.campaignStory.nightOps[d.id]>=0&&s.campaignStory.nightOps[d.id]<=3)&&['undecided','legacy','backalley'].includes(s.campaignStory.path)&&s.portfolio&&['home','riverside'].includes(s.portfolio.activeId)&&Array.isArray(s.portfolio.opened)&&s.portfolio.snapshots&&Object.values(s.portfolio.snapshots).every(v=>v.version===20&&!v.portfolio&&v.campaignStory)&&Array.isArray(s.bookings)&&s.roomDetails&&s.vipGroups&&s.rival&&Number.isInteger(s.hardshipUses)&&s.story&&Array.isArray(s.story.unlocked)&&Array.isArray(s.story.pending)&&typeof s.story.charter==='boolean'&&s.patrons&&PATRON_PROFILES.every(p=>s.patrons[p.id]&&Number.isInteger(s.patrons[p.id].visits)&&s.patrons[p.id].loyalty>=0&&s.patrons[p.id].loyalty<=100)&&Number.isInteger(s.laneRotation)&&s.laneRotation>=0&&Number.isInteger(s.storyCursor)&&typeof s.startupPending==='boolean'&&Number.isFinite(s.happiness)&&s.happiness>=0&&s.happiness<=100&&Array.isArray(s.happinessHistory)&&s.loan&&Number.isFinite(s.loan.balance)&&s.loan.balance>=0&&Array.isArray(s.employees)&&Array.isArray(s.deliveries)&&Array.isArray(s.facilityNotices)&&s.facilityNotices.every(x=>['snack','bar','arcade','proshop'].includes(x.id)&&[1,2].includes(x.tier))&&Number.isInteger(s.lowStockThreshold)&&s.lowStockThreshold>=1&&s.lowStockThreshold<=12&&s.hour>=OPEN&&s.hour<=CLOSE&&s.day>=1&&Number.isFinite(s.cash)&&Number.isFinite(s.rep)&&Number.isInteger(s.parts)&&s.parts>=0&&Number.isInteger(s.benches)&&s.benches>=0&&s.benches<=3&&Number.isInteger(s.barStock)&&s.barStock>=0&&Number.isInteger(s.barPrice)&&s.barPrice>=6&&s.barPrice<=14&&Number.isInteger(s.totalServed)&&s.totalServed>=0&&Number.isInteger(s.minVenueLevel)&&s.minVenueLevel>=1&&s.minVenueLevel<=5&&s.barStockById&&DRINKS.every(i=>Number.isInteger(s.barStockById[i.id])&&s.barStockById[i.id]>=0&&Number.isInteger(s.barPrices[i.id]))&&s.arcadeMachines&&s.fixtures&&PAINTS.some(p=>p.id===s.wallPaint)&&s.league&&Array.isArray(s.construction)&&s.construction.every(j=>j.remaining>0&&j.remaining<=j.total&&['lane','upgrade','roomExpand','land'].includes(j.kind))&&Number.isInteger(s.expansionStage)&&s.expansionStage>=0&&s.expansionStage<=5&&s.outages&&s.partnerships&&Array.isArray(s.eventQueue)&&Array.isArray(s.eventHistory)&&Array.isArray(s.encounters)&&Array.isArray(s.lanes)&&s.lanes.length>=0&&s.lanes.length+pendingLanes(s)<=laneCapacity(s)&&s.lanes.every(l=>Number.isInteger(l.id)&&l.condition>=0&&l.condition<=100&&l.kits&&LANE_KITS.every(k=>typeof l.kits[k.id]==='undefined'||l.kits[k.id]===true)&&SCORE_THEMES.some(t=>t.id===l.theme)&&(l.animationUnlocked===undefined||typeof l.animationUnlocked==='boolean'))&&SNACKS.every(i=>Number.isInteger(s.snackStock[i.id])&&s.snackStock[i.id]>=0)&&s.queue.length<=waitCapacity(s)&&ROOM_IDS.every(id=>(!s.roomPlacements[id]||canPlaceRoom(s,id,s.roomPlacements[id].x,s.roomPlacements[id].y)))&&s.bowlers.every(b=>['aim','spare','power','focus'].every(k=>b[k]>=0&&b[k]<=95)));}
 // Preserve v0.3 (and older v0.1/0.2) game progress without editing the old save.
-function migrate(legacy){
- if(legacy?.version===20)return checkState(legacy)?ensureTurf(ensurePricing(fixRoomSpots(renameHome(compactReports(legacy))))):null;
+// v1.10.1 — imported and cloud saves are untrusted input. Coerce fields that are always numbers or plain ids,
+// strip angle brackets from text, drop unsafe object keys, and discard Turf records that reference unknown enemies.
+const SAFE_NUM_KEYS=new Set(["aim", "amount", "announced", "arcadePlays", "arcadeVisits", "armor", "arrivals", "atk", "balance", "barIncome", "barMisses", "barOrders", "barPrice", "barStock", "barVisits", "beer", "benchSaves", "benches", "bookingSerial", "burger", "cameras", "capex", "cash", "casinoNet", "cd", "cheeseburger", "chosenDay", "cider", "coach", "comfort", "community", "condition", "confidence", "cost", "crit", "day", "defended", "defenseWins", "disappointed", "dmg", "dodge", "drift", "earned", "emergencyCoverageUntil", "employeeSerial", "end", "entrance", "eventBoostFactor", "eventBoostUntil", "expansionStage", "expenses", "fightsLost", "fightsWon", "focus", "fries", "happiness", "happinessDelta", "happyReturns", "hardshipUses", "heat", "hit", "hotdog", "hour", "hours", "houseNet", "hp", "icecream", "incidents", "income", "influence", "initial", "insuranceUntil", "lane", "laneHours", "laneIncome", "laneRotation", "lastAIMoveDay", "lastActionDay", "lastDrift", "lastEncounterDay", "lastPartyRequestDay", "lastPaymentDay", "lastRandomEventDay", "lastResponseDay", "lastStaffIssueDay", "lastTalk", "lastVisit", "launch", "leagueHours", "leagueIncome", "left", "leo", "level", "loanPayment", "lookoutFaced", "lookoutUntil", "lowStockThreshold", "loyalty", "manager", "margarita", "marketingSpend", "max", "maxRounds", "maya", "minVenueLevel", "minute", "mocktail", "morale", "moveIx", "multiplier", "nachos", "net", "nextAIMoveDay", "nextOpDay", "nightRevenue", "offerDay", "oldfashioned", "opSerial", "opsLanded", "opsStopped", "otherIncome", "ownerPoints", "ownerXP", "parts", "partyCounter", "partyId", "partyIncome", "payment", "pizza", "playsFoiled", "playsLanded", "popcorn", "power", "practiceLeft", "practiceStreak", "preparedUntil", "pressure", "pretzel", "promoter", "protectionUntil", "rep", "resist", "responseWins", "round", "satisfied", "season", "securedDay", "security", "seed", "served", "sessions", "shoeIncome", "shoes", "shopPrice", "sites", "size", "snackIncome", "snackMisses", "snackOrders", "soda", "spare", "spentOnSnacks", "spins", "spinsToday", "staffPay", "start", "storyCursor", "style", "tableRounds", "techExpenses", "techPartsBought", "techServices", "total", "totalRevenue", "totalServed", "trust", "unhappy", "unpaidUntil", "value", "version", "victories", "visits", "wage", "waited", "walkIns", "week", "wine", "workXP", "x", "y"]);
+const SAFE_ID_KEYS=new Set(["action", "activeId", "aiStyle", "from", "kind", "lastSpin", "mode", "opId", "owner", "path", "repairId", "role", "starterStyle", "startupFinance", "status", "target", "theme", "to", "tone", "type", "wallPaint", "weekday"]);
+const SAFE_ID_RE=/^[\w:.\-]*$/,UNSAFE_KEY_RE=/[<>"'`&]/;
+function cleanString(k,v){if(SAFE_NUM_KEYS.has(k)){const n=Number(v);return Number.isFinite(n)?n:0;}if((SAFE_ID_KEYS.has(k)||k==='id'||k==='skill')&&!SAFE_ID_RE.test(v))return v.replace(/[^\w:.\-]/g,'');return /[<>]/.test(v)?v.replace(/</g,'‹').replace(/>/g,'›'):v;}
+function cleanTree(o,depth=0){if(depth>40||!o||typeof o!=='object')return;
+ if(Array.isArray(o)){for(let i=0;i<o.length;i++){const v=o[i];if(typeof v==='string')o[i]=/[<>]/.test(v)?v.replace(/</g,'‹').replace(/>/g,'›'):v;else cleanTree(v,depth+1);}return;}
+ for(const k of Object.keys(o)){if(k==='__proto__'||k==='constructor'||k==='prototype'||UNSAFE_KEY_RE.test(k)){delete o[k];continue;}const v=o[k];
+  if(typeof v==='string')o[k]=cleanString(k,v);else if(typeof v==='number'){if(!Number.isFinite(v))o[k]=0;}else cleanTree(v,depth+1);}}
+function cleanTurf(x){const t=x?.campaignStory?.turf;if(t){if(!Array.isArray(t.ops))t.ops=[];t.ops=t.ops.filter(o=>o&&typeof o==='object'&&Array.isArray(o.foes)&&o.foes.length&&o.foes.every(k=>FOES[k])&&typeof o.target==='string');if(!Array.isArray(t.ledger))t.ledger=[];t.ledger=t.ledger.filter(l=>l&&typeof l==='object');for(const k of ['injured','tired','tags'])if(!t[k]||typeof t[k]!=='object'||Array.isArray(t[k]))t[k]={};}
+ const b=x?.battle;if(b&&(typeof b!=='object'||!Array.isArray(b.crew)||!Array.isArray(b.foes)||!b.foes.every(f=>f&&FOES[f.kind])||!b.crew.length))x.battle=null;}
+function sanitizeState(x){if(!x||typeof x!=='object')return x;cleanTree(x);cleanTurf(x);for(const snap of Object.values(x.portfolio?.snapshots||{}))if(snap&&typeof snap==='object')cleanTurf(snap);return x;}
+// v1.11: add mastery levels, menu unlock lists and landmarks to saves from v1.10.x and earlier.
+function ensureV111(s){const fix=x=>{if(!x||typeof x!=='object')return;const fresh=!x.mastery;ensureMastery(x);for(const k of Object.keys(x.mastery))x.mastery[k]=clamp(Math.floor(Number(x.mastery[k])||0),0,MASTERY_MAX);
+ ensureMenus(x);if(!x.landmarks||typeof x.landmarks!=='object'||Array.isArray(x.landmarks))x.landmarks={};for(const k of Object.keys(x.landmarks)){if(!LANDMARKS.some(l=>l.id===k)||!x.landmarks[k])delete x.landmarks[k];else x.landmarks[k]=Math.max(1,Math.floor(Number(x.landmarks[k])||1));}
+ if(fresh&&Array.isArray(x.log))x.log=['v1.11: Department mastery levels, landmarks and a longer growth curve. Installed equipment became mastery levels.',...x.log].slice(0,60);};
+ fix(s);for(const snap of Object.values(s?.portfolio?.snapshots||{}))fix(snap);return s;}
+function migrate(legacy){const m=migrateRaw(legacy);return m?sanitizeState(ensureV111(m)):m;}
+function migrateRaw(legacy){
+ if(legacy?.version===20)return checkState(legacy)?(ensureTurf(ensurePricing(fixRoomSpots(renameHome(compactReports(legacy)))))):null;
  if(legacy?.version===19){const s=structuredCloneSafe(legacy);const upgrade=x=>{x.version=20;x.cityLeagues??={};x.story.offerDay??=(x.story.unlocked.includes('offer')?Math.max(1,x.day-7):0);for(const d of DISTRICTS){const old=x.districts[d.id]||{owner:'vera',victories:0};old.sites??=(old.owner==='player'?2:0);x.districts[d.id]=old;}};upgrade(s);for(const x of Object.values(s.portfolio?.snapshots||{}))upgrade(x);s.log=['v1.05: Shared city districts, league seasons and multi-site territory control introduced; previous wins preserved.',...(s.log||[])].slice(0,60);return checkState(s)?s:null;}
 
  if(legacy?.version===18){const s=structuredCloneSafe(legacy);const upgrade=x=>{x.version=19;x.departmentEquipment??={};x.seasonHistory??=[];x.circuitWins??={};x.staffDepartures??=[];for(const worker of x.employees||[]){worker.warnings??=0;worker.requestedWage??=null;worker.lastWarningDay??=0;}for(const d of DISTRICTS)x.districts[d.id]??={owner:'vera',victories:0};};
@@ -1834,5 +1969,5 @@ function migrate(legacy){
  // v0.3 lane2/lane3 were already built; keep all existing lanes immediately usable.
  s.log=['Save upgraded to v0.4. Your existing rooms, lanes and bowlers are ready.',...(legacy.log||[])].slice(0,60);
  return migrate(s);}
-return {CITY_DISTRICTS,legacyDistrictReady,legacyLeague,legacyDistrictFinal,districtStatus,DEPARTMENT_EQUIPMENT,equipmentFor,buyDepartmentEquipment,fireEmployee,LEAGUE_CIRCUIT,runLeagueCircuit,districtUnlocked,DEPARTMENT_REWARDS,departmentBenefit,syncDepartmentRewards,expectedWage,staffTrainingCost,STAFF_XP,STAFF_CAREERS,specializeEmployee,resolveStaffConcern,firstFrame,maybeRecruitLeo,DISTRICTS,crewMembers,recruitCrew,THREAT_TIERS,threatTier,threatIndex,turfOf,veraDrift,veraFloor,veraTaunt,VERA_PLAYS,activeOp,opRepelChance,opTargetName,accordReady,confrontLookout,scrubTag,fighterStats,SKILLS,SKILL_BY_ID,CREW_LOYALTY,crewStatus,patchUp,FOES,DISTRICT_FOES,SITE_NAMES,battlePreview,crewPower,availableFighters,startBattle,battleAct,battleAuto,fleeBattle,closeBattle,currentActor,backAlleyRoomName,ensureTurf,checkCityVictory,veraNight,hirePitBoss,casinoPatronRound,casinoBet,nightPayroll,nightShift,rivalWarning,prepareForRival,buyNightInsurance,NIGHT_DEFENSES,BACK_ALLEY_CHAPTERS,nightProtection,buyNightDefense,emergencyResponse,advanceBackAlley,backAlleyArcadeName,darkMachineName,CAMPAIGN_PATHS,NOIR_ACTIONS,campaignReady,campaignOf,chooseCampaign,campaignAction,campaignMission,rivalAIMove,checkCampaignVictory,openSecondTown,canOpenSecondTown,switchTown,developmentScenario,OPEN,CLOSE,DAYS,calendar,SEASONAL_ARCS,contractCollision,PARTNERSHIP_CATALOG,BOOKING_TYPES,ROOM_DETAILS,VIP_GROUPS,bookContract,negotiatePartnership,buyRoomDetail,hireEmergencyMechanic,buyEmergencyCoverage,paymentPlanRepair,respondToRival,STORY_CHAPTERS,PATRON_PROFILES,PATRON_DIALOGUES,PATRON_SCENES,priceDemand,arcadePrice,attractionFee,shopPrice,setArcadePrice,setAttractionFee,setShopPrice,PRICE_RANGES,SHOP_PRICE_BASE,encounterScene,encounterOptions,respondEncounter,secureSchoolPartnership,repairCost,repairOutage,respondPartyRequest,EVENT_CATALOG,NEW_ATTRACTIONS,expansionStage,roomRows,nextExpansionCost,activeOutage,incidentCooldownRemaining,trafficMultiplier,DEPARTMENTS,departmentRatings,patronStatus,talkToPatron,advanceStory,LANE_KITS,SCORE_THEMES,STAR_THRESHOLDS,alleyScore,alleyStars,upgradeLane,bulkLaneCost,upgradeAllLanes,setLaneTheme,SPECIALTIES,STARTER_STYLES,chooseStartup,chooseSpecialty,specialtyOf,buyLand,laneCapacity,rushCost,rushConstruction,EMPLOYEE_ROLES,neededStaff,countStaff,staffed,hireEmployee,setWage,trainEmployee,setStockThreshold,incoming,processDeliveries,DRINKS,MACHINES,FIXTURES,PAINTS,LEVELS,nextLevelGoals,drinkUnlocked,restockDrink,setDrinkPrice,machineUnlocked,buyMachine,buyFixture,paintWall,startLeague,MAX_LANES,ROOM_COLS,ROOM_ROWS,ROOM_IDS,FIXED_SPOTS,footprint,canPlaceRoom,findRoomPlacement,moveRoom,expandRoom,expansionCost,startNextDay,UPGRADES,CAMPAIGNS,SNACKS,TOURNAMENTS,PLAYER_SKILLS,newGame,migrate,formatHour,lanes,pendingLanes,nextLaneCost,benchCost,waitCapacity,activeCampaign,venueLevel,venueName,avg,teamAvg,getUpgrade,isBuilding,canBuild,build,buyLane,buyBench,advertise,restockBar,setBarPrice,snackUnlocked,restockSnack,buyParts,serviceLane,setPrice,setSnackPrice,tickHour,runDay,spendOwnerPoint,trainCost,train,fitBall,recruit,eligibility,tournament,bowlShot,checkState};
+return {CITY_DISTRICTS,legacyDistrictReady,legacyLeague,legacyDistrictFinal,districtStatus,DEPARTMENT_EQUIPMENT,PIECE_EFFECTS,MASTERY_LEVEL_TEXT,starGuide,trafficBoost,arcadeCap,fittingCost,piece,MASTERY_MAX,saleMult,wingRequirement,WING_COSTS,WING_GROUPS,attractionChance,propertyUpkeep,MENU_ORDER,menuNext,menuNeed,syncMenus,LANDMARKS,landmarkStatus,buildLandmark,legacyAllies,otherTownId,transferFunds,ensureV111,MASTERY_BASE,masteryLevel,masteryCap,masteryCost,masteryInfo,buyMastery,ensureMastery,fireEmployee,LEAGUE_CIRCUIT,runLeagueCircuit,districtUnlocked,DEPARTMENT_REWARDS,departmentBenefit,syncDepartmentRewards,expectedWage,staffTrainingCost,STAFF_XP,STAFF_CAREERS,specializeEmployee,resolveStaffConcern,firstFrame,maybeRecruitLeo,DISTRICTS,crewMembers,recruitCrew,sanitizeState,THREAT_TIERS,threatTier,threatIndex,turfOf,veraDrift,veraFloor,veraTaunt,VERA_PLAYS,activeOp,opRepelChance,opTargetName,accordReady,confrontLookout,scrubTag,fighterStats,SKILLS,SKILL_BY_ID,CREW_LOYALTY,crewStatus,patchUp,FOES,DISTRICT_FOES,SITE_NAMES,battlePreview,crewPower,availableFighters,startBattle,battleAct,battleAuto,fleeBattle,closeBattle,currentActor,backAlleyRoomName,ensureTurf,checkCityVictory,veraNight,hirePitBoss,casinoPatronRound,casinoBet,nightPayroll,nightShift,rivalWarning,prepareForRival,buyNightInsurance,NIGHT_DEFENSES,BACK_ALLEY_CHAPTERS,nightProtection,buyNightDefense,emergencyResponse,advanceBackAlley,backAlleyArcadeName,darkMachineName,CAMPAIGN_PATHS,NOIR_ACTIONS,campaignReady,campaignOf,chooseCampaign,campaignAction,campaignMission,rivalAIMove,checkCampaignVictory,openSecondTown,canOpenSecondTown,switchTown,developmentScenario,OPEN,CLOSE,DAYS,calendar,SEASONAL_ARCS,contractCollision,PARTNERSHIP_CATALOG,BOOKING_TYPES,ROOM_DETAILS,VIP_GROUPS,bookContract,negotiatePartnership,buyRoomDetail,hireEmergencyMechanic,buyEmergencyCoverage,paymentPlanRepair,respondToRival,STORY_CHAPTERS,PATRON_PROFILES,PATRON_DIALOGUES,PATRON_SCENES,priceDemand,arcadePrice,attractionFee,shopPrice,setArcadePrice,setAttractionFee,setShopPrice,PRICE_RANGES,SHOP_PRICE_BASE,encounterScene,encounterOptions,respondEncounter,secureSchoolPartnership,repairCost,repairOutage,respondPartyRequest,EVENT_CATALOG,NEW_ATTRACTIONS,expansionStage,roomRows,nextExpansionCost,activeOutage,incidentCooldownRemaining,trafficMultiplier,DEPARTMENTS,departmentRatings,patronStatus,talkToPatron,advanceStory,LANE_KITS,SCORE_THEMES,STAR_THRESHOLDS,alleyScore,alleyStars,upgradeLane,bulkLaneCost,upgradeAllLanes,setLaneTheme,SPECIALTIES,STARTER_STYLES,chooseStartup,chooseSpecialty,specialtyOf,buyLand,laneCapacity,rushCost,rushConstruction,EMPLOYEE_ROLES,neededStaff,countStaff,staffed,hireEmployee,setWage,trainEmployee,setStockThreshold,incoming,processDeliveries,DRINKS,MACHINES,FIXTURES,PAINTS,LEVELS,nextLevelGoals,drinkUnlocked,restockDrink,setDrinkPrice,machineUnlocked,buyMachine,buyFixture,paintWall,startLeague,MAX_LANES,ROOM_COLS,ROOM_ROWS,ROOM_IDS,FIXED_SPOTS,footprint,canPlaceRoom,findRoomPlacement,moveRoom,expandRoom,expansionCost,startNextDay,UPGRADES,CAMPAIGNS,SNACKS,TOURNAMENTS,PLAYER_SKILLS,newGame,migrate,formatHour,lanes,pendingLanes,nextLaneCost,benchCost,waitCapacity,activeCampaign,venueLevel,venueName,avg,teamAvg,getUpgrade,isBuilding,canBuild,build,buyLane,buyBench,advertise,restockBar,setBarPrice,snackUnlocked,restockSnack,buyParts,serviceLane,setPrice,setSnackPrice,tickHour,runDay,spendOwnerPoint,trainCost,train,fitBall,recruit,eligibility,tournament,bowlShot,checkState};
 });

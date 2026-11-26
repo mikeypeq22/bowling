@@ -716,3 +716,64 @@ body.lowMotion .sdFloat{opacity:1}
 .turfPanel .noirStats span{display:inline-flex;gap:6px;align-items:center;background:#ffffff10;border:1px solid #ffffff1c;border-radius:16px;padding:3px 10px;font-size:12px;width:auto}
 .turfPanel .sectionhead>button{flex:0 0 auto;align-self:flex-start}
 .nightMoves{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
+
+/* ── v1.11 Department mastery, landmarks and growth goals ── */
+.mastery{margin-top:10px;padding-top:10px;border-top:1px solid #f6eedc1f}
+.masteryHead{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.masteryHead b{font-size:15px}.masteryHead b span{color:var(--muted);font-weight:500}
+.masteryHead small{font-size:12px;color:var(--muted)}
+.masteryMeter{position:relative;height:10px;border-radius:6px;background:#f6eedc1a;margin:8px 0 6px;overflow:visible}
+.masteryMeter .fill{height:100%;border-radius:6px;background:linear-gradient(90deg,#9AD8BC,var(--marquee))}
+.masteryMeter .cap{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--marquee);border-radius:1px;transform:translateX(-1px)}
+.masteryEffect{margin:4px 0}.masteryEffect b{color:var(--marquee);font-weight:600}
+.masteryNext{font-size:13px;margin:6px 0}.masteryNext.locked{color:var(--muted)}.masteryNext.done{color:#9AD8BC}
+.masteryBtns{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.masteryBtns button{flex:1 1 140px}
+.masteryPieces{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:6px}
+.masteryPieces>div{border:1px solid #f6eedc22;border-radius:8px;padding:6px 4px;text-align:center;opacity:.55}
+.masteryPieces>div.done{opacity:1;border-color:#9AD8BC;background:#9AD8BC14}
+.masteryPieces span{display:block;font-weight:700;font-size:12px;color:var(--marquee)}
+.masteryPieces small{display:block;font-size:10.5px;line-height:1.25;color:var(--muted)}
+@media (max-width:520px){.masteryPieces{grid-template-columns:repeat(3,1fr)}}
+.wingReq{margin:6px 0;color:var(--muted)}.wingReq.ok{color:#9AD8BC}
+.landmarks .lmIcon{font-size:24px;width:36px;text-align:center}
+.landmarks .upText small+small{margin-top:2px}
+.transferFunds{margin-top:14px;padding-top:12px;border-top:1px solid #f6eedc1f}.transferFunds h3{margin:0 0 4px}
+.allyBreakdown small{display:block;color:var(--muted);font-size:12px}
+.quest.ready{border-color:#9AD8BC}
+
+/* ── v1.12 Department card: stars earned → mastery bought → equipment ── */
+.deptCard .deptHead small{display:block;margin-top:2px}
+.howItWorks{margin:10px 0 4px;border:1px solid #f6eedc22;border-radius:10px;padding:8px 12px;background:#f6eedc08}
+.howItWorks summary{cursor:pointer;font-weight:600;font-size:13.5px;color:var(--marquee)}
+.howItWorks ol{margin:8px 0 2px;padding-left:20px;font-size:13px;line-height:1.45}.howItWorks li{margin:4px 0}
+.deptStep{margin-top:12px;padding-top:12px;border-top:1px solid #f6eedc1f}
+.stepHead{display:flex;align-items:center;gap:8px;margin-bottom:6px}.stepHead b{font-size:15px}
+.stepNum{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--marquee);color:var(--ink);flex:none}
+.stepMeta{margin-left:auto;font-size:12.5px;color:var(--muted)}
+.starSources{list-style:none;margin:4px 0 8px;padding:0;display:grid;gap:4px}
+.starSources li{display:flex;gap:8px;align-items:baseline;font-size:13px;color:var(--muted)}
+.starSources li span{width:14px;text-align:center;flex:none}
+.starSources li.done{color:inherit}.starSources li.done span{color:#9AD8BC}
+.starSources small{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--marquee)}
+.perkTitle{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);margin:8px 0 4px}
+.starPerks{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.starPerks>div{border:1px solid #f6eedc22;border-radius:8px;padding:6px 5px;opacity:.6}
+.starPerks>div.got{opacity:1;border-color:var(--marquee);background:#f0be4614}
+.starPerks span{display:block;font-weight:700;font-size:12px;color:var(--marquee)}
+.starPerks small{display:block;font-size:11px;line-height:1.3}
+@media (max-width:520px){.starPerks{grid-template-columns:1fr}.starPerks>div{display:flex;gap:8px;align-items:baseline}.starPerks span{flex:none;width:26px}}
+.masteryMeter{position:relative;height:12px;border-radius:6px;background:#f6eedc1a;margin:8px 0 4px;overflow:hidden}
+.masteryMeter .fill{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:linear-gradient(90deg,#9AD8BC,var(--marquee))}
+.masteryMeter .capZone{position:absolute;top:0;bottom:0;right:0;background:repeating-linear-gradient(135deg,#0b152499 0 4px,#0b152455 4px 8px);border-left:2px solid var(--marquee)}
+.masteryMeter i{position:absolute;top:0;bottom:0;width:1px;background:#0b152488}
+.masteryMeter .cap{display:none}
+.masteryScale{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:2px 0 6px}.masteryScale .muted{font-size:11.5px}
+.pieceList{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:6px}
+.pieceList li{display:flex;gap:10px;align-items:center;border:1px solid #f6eedc1f;border-radius:10px;padding:7px 10px;opacity:.7}
+.pieceList li.done{opacity:1;border-color:#9AD8BC;background:#9AD8BC10}
+.pieceList b{display:block;font-size:13.5px}.pieceList small{display:block;font-size:12px;color:var(--muted);line-height:1.3}
+.pieceLv{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:#f6eedc14;color:var(--marquee)}
+.pieceList li.done .pieceLv{background:#9AD8BC;color:var(--ink)}
+.pieceState{margin-left:auto;flex:none;font-size:11.5px;color:var(--muted);text-align:right;max-width:84px}
+.pieceList li.done .pieceState{color:#9AD8BC}
+.departmentsPanel .howItWorks{max-width:640px}

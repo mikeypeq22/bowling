@@ -24,7 +24,7 @@ function diagnostic(err,stage){
  const code=typeof err?.code==='string'&&/^[a-z0-9/-]{1,90}$/i.test(err.code)?err.code:'unknown';
  const msg=String(err?.message||'');
  const hint=/missing initial state/i.test(msg)?'missing-initial-state':/sessionStorage/i.test(msg)?'session-storage':'none';
- const record=`GTG v1.10 | stage=${stage} | code=${code} | hint=${hint} | SDK=${AUTH_SDK} | ${new Date().toISOString()}`;
+ const record=`GTG v1.12 | stage=${stage} | code=${code} | hint=${hint} | SDK=${AUTH_SDK} | ${new Date().toISOString()}`;
  el('cloudDiagnostic').textContent=record;
  hidden('cloudDiagnostics',false);
  // Do not include email, UID, passwords, tokens, or Firebase credentials in diagnostics.
